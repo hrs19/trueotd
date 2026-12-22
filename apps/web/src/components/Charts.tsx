@@ -60,7 +60,7 @@ export function AmortChart({ schedule }: { schedule: AmortRow[] }) {
   const intArea = `${intLine}L${W},${y(0)}L0,${y(0)}Z`;
   const topLine = data.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(r.payment).toFixed(1)}`).join('');
   const prinArea = `${topLine}${[...data].reverse().map((r, k) => `L${x(n - 1 - k).toFixed(1)},${y(r.interest).toFixed(1)}`).join('')}Z`;
-  const idx = hover ?? n - 1;
+  const idx = hover ?? 0;
   const cur = data[idx]!;
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();

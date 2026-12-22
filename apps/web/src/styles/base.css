@@ -87,7 +87,7 @@ details.adv .fields { margin-top: 14px; }
 .stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
 .stat { background: var(--bg); border-radius: var(--radius); padding: 14px; }
 .stat b { display: block; font-size: 1.35rem; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); }
-.stat span { font-size: .75rem; color: var(--muted); }
+.stat > span { font-size: .75rem; color: var(--muted); }
 .stat.hot { background: var(--accent-soft); }
 .stat.hot b { color: var(--accent); }
 .warn { margin-top: 12px; font-size: .82rem; color: var(--warn); display: grid; gap: 4px; }

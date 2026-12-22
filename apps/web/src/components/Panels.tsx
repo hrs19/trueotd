@@ -110,7 +110,7 @@ export function Compare({ a, b, aApr, bApr, aTerm, usedPrice, usedAprOverride, u
   onUsed: (patch: { price?: number; apr?: number | null; term?: number }) => void;
 }) {
   const dOut = b.totalOutlay - a.totalOutlay;
-  const dInt = b.financingCost - a.financingCost;
+  const perDollar = (r: ScenarioResult) => (r.otd.financed ? r.financingCost / r.otd.financed : 0);
   const dOtd = b.otd.otd - a.otd.otd;
   return (
     <div>
@@ -126,7 +126,7 @@ export function Compare({ a, b, aApr, bApr, aTerm, usedPrice, usedAprOverride, u
         </div>
       </div>
       <p className="verdict">
-        Used is <b>{signed(dOtd)}</b> out the door and <b>{signed(dOut)}</b> over the life of the loan, with a higher rate adding <b>{signed(dInt)}</b> in interest versus new.
+        Used is <b>{money0(Math.abs(dOtd))} {dOtd <= 0 ? 'cheaper' : 'pricier'}</b> out the door and <b>{money0(Math.abs(dOut))} {dOut <= 0 ? 'cheaper' : 'pricier'}</b> over the whole loan. But it borrows at {pct(bApr)} instead of {pct(aApr)}: <b>{(perDollar(b) * 100).toFixed(1)}¢</b> of interest per $1 borrowed, versus {(perDollar(a) * 100).toFixed(1)}¢ for new.
       </p>
       <p className="hint" style={{ marginTop: 10 }}>Monthly payment difference: {signed(b.loan.payment - a.loan.payment)}/mo ({money2(Math.abs(b.loan.payment - a.loan.payment))}).</p>
     </div>
