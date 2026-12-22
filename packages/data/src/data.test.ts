@@ -32,3 +32,12 @@ describe('credit tiers', () => {
     for (const t of CREDIT_TIERS) expect(t.usedApr).toBeGreaterThan(t.newApr);
   });
 });
+
+import { VEHICLES, modelById } from './index';
+describe('vehicles', () => {
+  it('unique ids and sane depreciation', () => {
+    expect(new Set(VEHICLES.map((v) => v.id)).size).toBe(VEHICLES.length);
+    for (const v of VEHICLES) { expect(v.dep5).toBeGreaterThan(0.1); expect(v.dep5).toBeLessThan(0.7); }
+  });
+  it('falls back to the average vehicle', () => expect(modelById('nope').id).toBe('average'));
+});

@@ -116,3 +116,42 @@ describe('overrides and caps', () => {
     expect(o.taxableBase).toBe(toCents(29000));
   });
 });
+
+import { depreciationShape, estimateValue, ownershipLoss, priceVerdict, valueCurve } from './index';
+
+describe('depreciation', () => {
+  const base = { newPriceCents: toCents(40000), dep5: 0.4 };
+  it('shape is 0 at new and 1 at five years', () => {
+    expect(depreciationShape(0)).toBe(0);
+    expect(depreciationShape(5)).toBeCloseTo(1, 10);
+    expect(depreciationShape(2.5)).toBeGreaterThan(0.4);
+  });
+  it('model value at 5 years equals new * (1 - dep5) at expected mileage', () => {
+    const v = estimateValue({ ...base, ageYears: 5 });
+    expect(v.value).toBe(toCents(24000));
+    expect(v.mileageAdjustment).toBe(0);
+  });
+  it('low miles add value, high miles subtract, within cap', () => {
+    const lo = estimateValue({ ...base, ageYears: 3, miles: 20000 });
+    const hi = estimateValue({ ...base, ageYears: 3, miles: 80000 });
+    expect(lo.mileageAdjustment).toBeGreaterThan(0);
+    expect(hi.mileageAdjustment).toBeLessThan(0);
+    expect(Math.abs(hi.mileageAdjustment)).toBeLessThanOrEqual(toCents(40000) * 0.15);
+  });
+  it('property: value never increases with age at expected miles', () => {
+    fc.assert(fc.property(fc.double({ min: 0, max: 0.7, noNaN: true }), fc.double({ min: 0, max: 9, noNaN: true }), fc.double({ min: 0.01, max: 1, noNaN: true }),
+      (dep5, age, d) => estimateValue({ ...base, dep5, ageYears: age + d }).value <= estimateValue({ ...base, dep5, ageYears: age }).value));
+  });
+  it('a used car loses less over the next 5 years than a new one', () => {
+    const newLoss = ownershipLoss({ ...base, ageYears: 0, miles: 0 });
+    const usedLoss = ownershipLoss({ ...base, ageYears: 3 });
+    expect(usedLoss.loss).toBeLessThan(newLoss.loss);
+    expect(newLoss.start).toBe(toCents(40000));
+  });
+  it('curve starts at the new price and verdict thresholds work', () => {
+    expect(valueCurve(base, 3)[0]!.value).toBe(toCents(40000));
+    expect(priceVerdict(toCents(20000), toCents(25000)).verdict).toBe('great');
+    expect(priceVerdict(toCents(25500), toCents(25000)).verdict).toBe('fair');
+    expect(priceVerdict(toCents(30000), toCents(25000)).verdict).toBe('high');
+  });
+});

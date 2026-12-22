@@ -118,3 +118,14 @@ details.adv .fields { margin-top: 14px; }
 .footer p + p { margin-top: 8px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- vehicle stack ---------- */
+.stack { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; margin: 16px 0 8px; max-height: 330px; overflow: auto; padding: 4px; }
+.vcard { text-align: left; display: grid; gap: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; cursor: pointer; transition: transform .25s, border-color .2s, box-shadow .25s; }
+.vcard:hover { transform: translateY(-2px); border-color: var(--accent); }
+.vcard[aria-checked='true'] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--surface); }
+.vname { font-weight: 600; font-size: .9rem; line-height: 1.2; }
+.vbar { height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.vbar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.vmeta { font-size: .74rem; color: var(--muted); }
+.big-sm { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: 2rem; line-height: 1.1; color: var(--interest); }

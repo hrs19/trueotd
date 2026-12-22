@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AmortChart, Waterfall } from './components/Charts';
 import { Chips, NumberField, SelectField, TextField } from './components/Fields';
 import { Compare, Decoder, Receipt, TIER_OPTIONS } from './components/Panels';
+import { UsedValue } from './components/UsedValue';
 import { money0, pct } from './lib/format';
 import { DEFAULT_FORM, decodeForm, encodeForm, newApr, primaryScenario, usedApr, usedScenario, type Form } from './lib/model';
 import { THEMES, useTheme } from './lib/theme';
@@ -161,6 +162,10 @@ export default function App() {
           {form.compare && (
             <Compare a={primary} b={used} aApr={apr} bApr={uApr} aTerm={form.term} usedPrice={form.used.price} usedAprOverride={form.used.apr} usedTerm={form.used.term}
               onUsed={(p) => setForm((f) => ({ ...f, used: { ...f.used, ...p } }))} />
+          )}
+          {form.compare && (
+            <UsedValue newPrice={form.price} asking={form.used.price} modelId={form.used.modelId} year={form.used.year} miles={form.used.miles}
+              onChange={(p) => setForm((f) => ({ ...f, used: { ...f.used, ...p } }))} />
           )}
         </Reveal>
 

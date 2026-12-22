@@ -25,7 +25,7 @@ export interface Form {
   tradeInRule: 'rule' | 'full' | 'none';
   rebateRule: 'rule' | 'reduces' | 'taxed';
   compare: boolean;
-  used: { price: number; apr: number | null; term: number };
+  used: { price: number; apr: number | null; term: number; modelId: string; year: number | null; miles: number | null };
   quotedPayment: number | null;
 }
 
@@ -49,7 +49,7 @@ export const DEFAULT_FORM: Form = {
   tradeInRule: 'rule',
   rebateRule: 'rule',
   compare: false,
-  used: { price: 26000, apr: null, term: 60 },
+  used: { price: 26000, apr: null, term: 60, modelId: 'average', year: null, miles: null },
   quotedPayment: null,
 };
 

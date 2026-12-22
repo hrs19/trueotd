@@ -32,6 +32,17 @@ test('core flow: price -> OTD -> APR decoder -> compare -> theme', async ({ page
   await page.getByRole('button', { name: 'Compare with a used car' }).click();
   await expect(page.getByText('Used is')).toBeVisible();
 
+  // Used-car value estimate from year + miles
+  await page.getByText('Estimate a fair used price').click();
+  await page.getByRole('radio', { name: /Toyota RAV4/ }).click();
+  await page.getByLabel('Model year').selectOption('2023');
+  await page.getByLabel('Odometer (miles)').fill('30000');
+  await expect(page.getByText('estimated fair value')).toBeVisible();
+  await expect(page.getByText('Buy this used, keep 5 years')).toBeVisible();
+  await expect(page.getByText('iSeeCars 2026').first()).toBeVisible();
+  await page.getByRole('radio', { name: /Nissan Rogue/ }).click();
+  await expect(page.getByText('Segment estimate')).toBeVisible();
+
   // Theme + dark mode switch
   await page.getByRole('button', { name: 'Crisp' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'apple');
@@ -51,7 +62,7 @@ test('core flow: price -> OTD -> APR decoder -> compare -> theme', async ({ page
     await page.getByRole('button', { name: 'Toggle dark mode' }).click();
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${SHOTS}/anthropic-light-full.png`, fullPage: true });
-    for (const [i, name] of ['Where the money goes', 'What financing really costs'].entries()) {
+    for (const [i, name] of ['Where the money goes', 'What financing really costs', 'New versus used'].entries()) {
       const h = page.getByRole('heading', { name });
       await h.scrollIntoViewIfNeeded();
       await page.waitForTimeout(1200);
