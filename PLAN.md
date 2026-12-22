@@ -1,4 +1,4 @@
-# Auto OTD & Finance Calculator: Build Plan
+# TrueOTD: Build Plan
 
 Goal: a fast, beautiful, information-dense calculator that answers three questions.
 1. What is the real out-the-door (OTD) price?
@@ -132,4 +132,4 @@ Reference feel: Apple product pages and anthropic.com. Calm, large type, generou
 3. **Scope of "fees"**: should add-ons (GAP, extended warranty, paint protection) be first-class inputs? They are the biggest dealer markup source. I lean yes, as a toggled advanced section.
 4. **Leases**: out of scope for v1 (money factor, residual, different tax rules). Confirm?
 5. **Trade-ins and negative equity**: include in v1? I lean yes, because negative equity rolled into the loan is a major hidden cost.
-6. **Name**: do you have a product name, or should I use a working title?
+6. **Name**: decided, **TrueOTD**. Repo `trueotd`, internal package scope `@otd/*`.
