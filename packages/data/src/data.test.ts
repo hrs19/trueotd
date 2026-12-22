@@ -41,3 +41,19 @@ describe('vehicles', () => {
   });
   it('falls back to the average vehicle', () => expect(modelById('nope').id).toBe('average'));
 });
+
+import { DATA_SOURCES } from './index';
+describe('tax data provenance', () => {
+  it('flags exactly the states whose sources conflict', () => {
+    expect(STATES.filter((s) => !s.verified).map((s) => s.code).sort()).toEqual(['DE', 'KY', 'MD', 'MI', 'MN']);
+  });
+  it('every unverified row explains why', () => {
+    for (const s of STATES.filter((x) => !x.verified)) expect(s.notes?.length ?? 0).toBeGreaterThan(20);
+  });
+  it('lists sources and applies researched caps', () => {
+    expect(DATA_SOURCES.length).toBeGreaterThanOrEqual(3);
+    expect(stateByCode('CA')?.docFeeCapCents).toBe(8500);
+    expect(stateByCode('SC')?.taxCapCents).toBe(50000);
+    expect(stateByCode('NV')!.stateRate + stateByCode('NV')!.avgLocalRate).toBeCloseTo(0.0824, 4);
+  });
+});

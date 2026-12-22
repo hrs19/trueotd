@@ -1,5 +1,5 @@
 import { computeScenario, toCents } from '@otd/engine';
-import { DATA_AS_OF, RATES_AS_OF, STATES, stateByCode, tierById, zipToState, type CreditTier } from '@otd/data';
+import { DATA_AS_OF, DATA_SOURCES, RATES_AS_OF, STATES, stateByCode, tierById, zipToState, type CreditTier } from '@otd/data';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AmortChart, Waterfall } from './components/Charts';
@@ -107,7 +107,7 @@ export default function App() {
                 <NumberField label="Vehicle price" prefix="$" value={form.price} onChange={(v) => set('price', v ?? 0)} />
                 <NumberField label="Down payment" prefix="$" value={form.down} onChange={(v) => set('down', v ?? 0)} />
                 <TextField label="ZIP code" value={form.zip} onChange={(v) => onZip(v.replace(/\D/g, '').slice(0, 5))} maxLength={5} inputMode="numeric" placeholder="e.g. 78701" hint={form.zip.length === 5 && !zipToState(form.zip) ? 'ZIP not recognized; pick a state.' : 'Sets the state automatically.'} />
-                <SelectField label="State" value={form.state} onChange={(v) => set('state', v)} options={STATES.map((s) => ({ value: s.code, label: s.name }))} hint={<>Tax {pct(rule.stateRate + localPct / 100)}{rule.notes ? ` · ${rule.notes}` : ''}</>} />
+                <SelectField label="State" value={form.state} onChange={(v) => set('state', v)} options={STATES.map((s) => ({ value: s.code, label: s.name }))} hint={<>Tax {pct(rule.stateRate + localPct / 100)}{rule.notes ? ` · ${rule.notes}` : ''}{rule.verified ? '' : ' (unverified)'}</>} />
                 <SelectField label="Credit tier" value={form.tier} onChange={(v) => set('tier', v as CreditTier)} options={TIER_OPTIONS} hint={`Typical APR: ${pct(tier.newApr, 1)} new, ${pct(tier.usedApr, 1)} used`} />
                 <NumberField label="APR (blank = credit-tier preset)" suffix="%" nullable value={form.apr} placeholder={(tier.newApr * 100).toFixed(2)} onChange={(v) => set('apr', v)} />
                 <Chips label="Loan term" value={form.term} onChange={(v) => set('term', v)} options={[36, 48, 60, 72, 84].map((m) => ({ value: m, label: `${m} mo` }))} />
@@ -119,7 +119,7 @@ export default function App() {
                   <NumberField label="Dealer discount" prefix="$" value={form.discount} onChange={(v) => set('discount', v ?? 0)} />
                   <NumberField label="Manufacturer rebates" prefix="$" value={form.rebate} onChange={(v) => set('rebate', v ?? 0)} />
                   <NumberField label="Dealer doc fee" prefix="$" value={form.doc} onChange={(v) => set('doc', v ?? 0)} hint={rule.docFeeCapCents ? `${rule.name} caps this around ${money0(rule.docFeeCapCents)}.` : undefined} />
-                  <NumberField label="Title & registration" prefix="$" nullable value={form.titleReg} placeholder={String(rule.titleRegCents / 100)} onChange={(v) => set('titleReg', v)} hint="Blank uses a typical estimate." />
+                  <NumberField label="Title & registration" prefix="$" nullable value={form.titleReg} placeholder={String(rule.titleRegCents / 100)} onChange={(v) => set('titleReg', v)} hint="Blank uses a generic $350 estimate, not your state's actual fees. Check your DMV fee calculator." />
                   <NumberField label="Other fees" prefix="$" value={form.other} onChange={(v) => set('other', v ?? 0)} />
                   <NumberField label="Trade-in value" prefix="$" value={form.tradeValue} onChange={(v) => set('tradeValue', v ?? 0)} />
                   <NumberField label="Trade-in loan payoff" prefix="$" value={form.tradePayoff} onChange={(v) => set('tradePayoff', v ?? 0)} hint="If higher than value, the gap rolls into your loan." />
@@ -152,7 +152,15 @@ export default function App() {
                   <SelectField label="Trade-in tax credit" value={form.tradeInRule} onChange={(v) => set('tradeInRule', v as Form['tradeInRule'])} options={[{ value: 'rule', label: `State default (${typeof rule.tradeIn === 'string' ? rule.tradeIn : 'capped'})` }, { value: 'full', label: 'Full credit' }, { value: 'none', label: 'No credit' }]} />
                   <SelectField label="Rebates and tax" value={form.rebateRule} onChange={(v) => set('rebateRule', v as Form['rebateRule'])} options={[{ value: 'rule', label: 'State default (taxed before rebate)' }, { value: 'reduces', label: 'Rebate lowers taxable amount' }, { value: 'taxed', label: 'Taxed before rebate' }]} />
                 </div>
-                <p className="banner">State rules are a draft estimate (data as of {DATA_AS_OF}, unverified). Confirm with your dealer or state DMV before signing.</p>
+                <p className="banner">
+                  {rule.verified
+                    ? <>State rate and trade-in treatment for {rule.name} agree across independent sources (data as of {DATA_AS_OF}). </>
+                    : <><b>Unverified for {rule.name}:</b> sources disagree or only one covers it. {rule.notes} </>}
+                  Local rates are averages, title/registration is a generic estimate, and rebate taxability was not verified for any state. Confirm with your dealer or state DMV before signing.
+                </p>
+                <ul className="sources">
+                  {DATA_SOURCES.map((src) => <li key={src.url}><a href={src.url} target="_blank" rel="noreferrer noopener">{src.label}</a></li>)}
+                </ul>
               </details>
             </div>
           </div>
