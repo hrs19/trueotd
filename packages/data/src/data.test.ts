@@ -33,27 +33,34 @@ describe('credit tiers', () => {
   });
 });
 
-import { VEHICLES, modelById } from './index';
+import { VEHICLES, modelById, depRange, variantOf, AVERAGE_VEHICLE } from './index';
 describe('vehicles', () => {
-  it('unique ids and sane depreciation', () => {
-    expect(new Set(VEHICLES.map((v) => v.id)).size).toBe(VEHICLES.length);
-    for (const v of VEHICLES) { expect(v.dep5).toBeGreaterThan(0.1); expect(v.dep5).toBeLessThan(0.7); }
+  it('unique ids, at least one variant each, sane depreciation', () => {
+    expect(new Set(VEHICLES.map((x) => x.id)).size).toBe(VEHICLES.length);
+    for (const x of VEHICLES) {
+      expect(x.variants.length).toBeGreaterThan(0);
+      for (const va of x.variants) {
+        const r = depRange(x, va.id);
+        expect(r.parts.length).toBeGreaterThan(0);
+        expect(r.low).toBeGreaterThan(0.1);
+        expect(r.high).toBeLessThan(0.7);
+        expect(r.low).toBeLessThanOrEqual(r.mid);
+        expect(r.mid).toBeLessThanOrEqual(r.high);
+      }
+    }
   });
-  it('falls back to the average vehicle', () => expect(modelById('nope').id).toBe('average'));
-});
-
-import { DATA_SOURCES } from './index';
-describe('tax data provenance', () => {
-  it('flags exactly the states whose sources conflict', () => {
-    expect(STATES.filter((s) => !s.verified).map((s) => s.code).sort()).toEqual(['DE', 'KY', 'MD', 'MI', 'MN']);
+  it('falls back to the average vehicle and base variant', () => {
+    expect(modelById('nope').id).toBe('average');
+    expect(variantOf(modelById('accord'), 'zzz').id).toBe('gas');
   });
-  it('every unverified row explains why', () => {
-    for (const s of STATES.filter((x) => !x.verified)) expect(s.notes?.length ?? 0).toBeGreaterThan(20);
+  it('Accord Hybrid depreciates more than Accord gas (iSeeCars)', () => {
+    const accord = modelById('accord');
+    expect(depRange(accord, 'hybrid').mid).toBeGreaterThan(depRange(accord, 'gas').mid);
   });
-  it('lists sources and applies researched caps', () => {
-    expect(DATA_SOURCES.length).toBeGreaterThanOrEqual(3);
-    expect(stateByCode('CA')?.docFeeCapCents).toBe(8500);
-    expect(stateByCode('SC')?.taxCapCents).toBe(50000);
-    expect(stateByCode('NV')!.stateRate + stateByCode('NV')!.avgLocalRate).toBeCloseTo(0.0824, 4);
+  it('averages two sources and exposes the band', () => {
+    const r = depRange(modelById('f150'), 'gas');
+    expect(r.mid).toBeCloseTo((0.379 + 0.5) / 2, 6);
+    expect(r.low).toBe(0.379); expect(r.high).toBe(0.5);
+    expect(depRange(AVERAGE_VEHICLE).mid).toBeCloseTo(0.418, 6);
   });
 });

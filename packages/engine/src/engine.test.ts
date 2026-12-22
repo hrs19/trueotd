@@ -155,3 +155,61 @@ describe('depreciation', () => {
     expect(priceVerdict(toCents(30000), toCents(25000)).verdict).toBe('high');
   });
 });
+
+import { computeScenario, holdAnalysis } from './index';
+
+describe('holdAnalysis', () => {
+  const mk = (price: number, apr: number, term: number, extra: Partial<Parameters<typeof computeScenario>[0]['otd']> = {}) =>
+    computeScenario({ otd: { rule, priceCents: toCents(price), docFeeCents: toCents(300), downPaymentCents: toCents(5000), ...extra }, apr, termMonths: term });
+  const base = { newBaseCents: toCents(40000), dep5: 0.4, holdYears: 5 };
+
+  it('cash net cost equals ownership cost minus trade-in equity', () => {
+    for (const trade of [{}, { tradeInValueCents: toCents(8000), tradeInPayoffCents: toCents(3000) }, { tradeInValueCents: toCents(5000), tradeInPayoffCents: toCents(9000) }]) {
+      const s = mk(40000, 0.06, 72, trade);
+      const h = holdAnalysis({ ...base, scenario: s, startAgeYears: 0, startMiles: 0, runningPerYearCents: toCents(3000) });
+      expect(h.cashNetCost).toBe(h.ownershipCost - s.otd.tradeEquity);
+    }
+  });
+  it('selling before the loan ends pays off the remaining balance', () => {
+    const h = holdAnalysis({ ...base, scenario: mk(40000, 0.06, 84), startAgeYears: 0, startMiles: 0 });
+    expect(h.balanceAtSale).toBeGreaterThan(0);
+    expect(h.saleProceedsNet).toBe(h.resale - h.balanceAtSale);
+    const done = holdAnalysis({ ...base, scenario: mk(40000, 0.06, 48), startAgeYears: 0, startMiles: 0 });
+    expect(done.balanceAtSale).toBe(0);
+  });
+  it('depreciation matches the model: new car resale = price * (1 - dep5)', () => {
+    const h = holdAnalysis({ ...base, scenario: mk(40000, 0.06, 60), startAgeYears: 0, startMiles: 0 });
+    expect(h.resale).toBe(toCents(24000));
+    expect(h.depreciation).toBe(toCents(16000));
+  });
+  it('higher depreciation and a trade-in haircut both raise cost; running costs add linearly', () => {
+    const s = mk(40000, 0.06, 60);
+    const a = holdAnalysis({ ...base, scenario: s, startAgeYears: 0, startMiles: 0 });
+    const b = holdAnalysis({ ...base, dep5: 0.5, scenario: s, startAgeYears: 0, startMiles: 0 });
+    const c = holdAnalysis({ ...base, scenario: s, startAgeYears: 0, startMiles: 0, resaleHaircut: 0.1 });
+    const d = holdAnalysis({ ...base, scenario: s, startAgeYears: 0, startMiles: 0, runningPerYearCents: toCents(2000) });
+    expect(b.ownershipCost).toBeGreaterThan(a.ownershipCost);
+    expect(c.ownershipCost).toBeGreaterThan(a.ownershipCost);
+    expect(d.ownershipCost - a.ownershipCost).toBe(toCents(10000));
+  });
+  it('a used car loses less value over the same hold than a new one', () => {
+    const n = holdAnalysis({ ...base, scenario: mk(40000, 0.06, 60), startAgeYears: 0, startMiles: 0 });
+    const u = holdAnalysis({ ...base, scenario: mk(25000, 0.09, 60), startAgeYears: 3, startMiles: 36000 });
+    expect(u.ownershipCost).toBeLessThan(n.ownershipCost);
+  });
+  it('anchoring resale to the price paid removes phantom equity from underpriced listings', () => {
+    const cheap = mk(15000, 0.09, 60); // far below the model's estimated value for a 3-year-old $40k car
+    const common = { ...base, scenario: cheap, startAgeYears: 3, startMiles: 36000 };
+    const est = holdAnalysis({ ...common });
+    const paid = holdAnalysis({ ...common, anchorToPaid: true });
+    expect(est.depreciation).toBeLessThan(0); // estimate says you'd resell for more than you paid
+    expect(paid.depreciation).toBeGreaterThan(0);
+    expect(paid.resale).toBeLessThan(est.resale);
+    // when price paid equals the model's value, both agree
+    const fair = estimateValue({ newPriceCents: toCents(40000), ageYears: 3, miles: 36000, dep5: 0.4 }).value;
+    const atFair = mk(fair / 100, 0.09, 60);
+    const a = holdAnalysis({ ...base, scenario: atFair, startAgeYears: 3, startMiles: 36000 });
+    const b = holdAnalysis({ ...base, scenario: atFair, startAgeYears: 3, startMiles: 36000, anchorToPaid: true });
+    expect(Math.abs(a.resale - b.resale)).toBeLessThan(toCents(5));
+  });
+});

@@ -163,3 +163,4 @@ details.adv .fields { margin-top: 14px; }
 }
 .sources { margin: 10px 0 0; padding-left: 18px; font-size: .78rem; color: var(--muted); display: grid; gap: 4px; }
 .sources a { color: var(--accent); }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 8px; }

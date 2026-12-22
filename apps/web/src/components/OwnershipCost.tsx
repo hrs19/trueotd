@@ -1,0 +1,130 @@
+import { estimateValue, holdAnalysis, toCents, type HoldResult, type ScenarioResult } from '@otd/engine';
+import { depRange, modelById, variantOf } from '@otd/data';
+import { motion } from 'motion/react';
+import { money0, pct } from '../lib/format';
+import type { Form, Own } from '../lib/model';
+import { AnimatedNumber } from './AnimatedNumber';
+import { Chips, NumberField } from './Fields';
+import { ageOf } from './UsedValue';
+
+interface Props {
+  form: Form;
+  newScenario: ScenarioResult;
+  usedScenario: ScenarioResult;
+  onOwn: (patch: Partial<Own>) => void;
+}
+
+const PARTS = [
+  { key: 'depreciation', label: 'Depreciation', color: 'var(--accent)' },
+  { key: 'taxesFees', label: 'Taxes & fees', color: 'var(--muted)' },
+  { key: 'interestPaid', label: 'Interest', color: 'var(--interest)' },
+  { key: 'running', label: 'Fuel, insurance, upkeep', color: 'var(--principal)' },
+] as const;
+
+function Breakdown({ title, mid, lo, hi, years }: { title: string; mid: HoldResult; lo: number; hi: number; years: number }) {
+  const total = Math.max(1, PARTS.reduce((s, p) => s + Math.max(0, mid[p.key]), 0));
+  return (
+    <div className="card" style={{ boxShadow: 'none' }}>
+      <p className="eyebrow muted">{title}</p>
+      <div className="big-sm" style={{ color: 'var(--fg)' }}><AnimatedNumber value={mid.ownershipCost} /></div>
+      <p className="hint">to own for {years} years · about {money0(mid.perMonth)}/mo{hi - lo > 100 ? ` · range ${money0(lo)} to ${money0(hi)}` : ''}</p>
+      <div style={{ display: 'flex', height: 14, borderRadius: 99, overflow: 'hidden', margin: '14px 0', background: 'var(--surface-2)' }}>
+        {PARTS.map((p) => <motion.div key={p.key} initial={false} animate={{ width: `${(Math.max(0, mid[p.key]) / total) * 100}%` }} style={{ background: p.color }} title={p.label} />)}
+      </div>
+      <div className="lines num">
+        {PARTS.map((p) => (mid[p.key] !== 0 || p.key !== 'running') && <div key={p.key}><span><i className="dot" style={{ background: p.color }} />{p.label}</span><span>{money0(mid[p.key])}</span></div>)}
+        <div className="rule"><span>Cash in (down + payments)</span><span>{money0(mid.vehicleOutlay)}</span></div>
+        <div><span>Sale price after {years} yrs</span><span>{money0(mid.resale)}</span></div>
+        <div><span>Loan payoff at sale</span><span>{mid.balanceAtSale ? `−${money0(mid.balanceAtSale)}` : '$0'}</span></div>
+        <div className="neg"><span>Cash back at sale</span><span>{money0(mid.saleProceedsNet)}</span></div>
+      </div>
+      <p className="hint">Sale price is {pct(mid.resalePctOfPrice, 0)} of the price paid and {pct(mid.resalePctOfOutlay, 0)} of cash in.</p>
+    </div>
+  );
+}
+
+export function OwnershipCost({ form, newScenario, usedScenario, onOwn }: Props) {
+  const own = form.own;
+  const model = modelById(form.used.modelId);
+  const variant = variantOf(model, form.used.variantId);
+  const range = depRange(model, variant.id);
+  const year = form.used.year;
+  const newBase = toCents(form.price);
+  const mpy = own.milesPerYear;
+  const age = year ? ageOf(year) : null;
+  const usedStartMiles = age == null ? 0 : estimateValue({ newPriceCents: newBase, ageYears: age, miles: form.used.miles ?? undefined, dep5: range.mid }).miles;
+
+  const runningYear = (maintC: number) => (own.includeRunning ? Math.round(own.insuranceYear * 100 + (own.fuelCentsPerMile + maintC) * mpy) : 0);
+  const run = (dep5: number, isUsed: boolean): HoldResult =>
+    holdAnalysis({
+      scenario: isUsed ? usedScenario : newScenario,
+      newBaseCents: newBase,
+      startAgeYears: isUsed ? age ?? 0 : 0,
+      startMiles: isUsed ? usedStartMiles : 0,
+      dep5,
+      holdYears: own.holdYears,
+      milesPerYear: mpy,
+      resaleHaircut: own.haircutPct / 100,
+      anchorToPaid: isUsed && own.resaleBasis === 'paid',
+      runningPerYearCents: runningYear(isUsed ? own.maintUsedCentsPerMile : own.maintNewCentsPerMile),
+    });
+
+  const ready = age != null;
+  const nMid = run(range.mid, false), nLo = run(range.low, false), nHi = run(range.high, false);
+  const uMid = ready ? run(range.mid, true) : null, uLo = ready ? run(range.low, true) : null, uHi = ready ? run(range.high, true) : null;
+
+  let verdict: React.ReactNode = null;
+  if (uMid && uLo && uHi) {
+    const diff = nMid.ownershipCost - uMid.ownershipCost;
+    const clear = uHi.ownershipCost < nLo.ownershipCost ? 'used' : nHi.ownershipCost < uLo.ownershipCost ? 'new' : null;
+    const cheaper = diff >= 0 ? 'used' : 'new';
+    verdict = (
+      <p className="verdict" aria-live="polite">
+        Over {own.holdYears} years, <b>{cheaper}</b> costs about <b>{money0(Math.abs(diff))}</b> less ({money0(Math.abs(diff) / (own.holdYears * 12))}/mo).{' '}
+        {clear ? `That holds across the whole depreciation range from the data sources.` : `But that gap is inside the uncertainty of the depreciation data, so treat it as a close call.`}
+      </p>
+    );
+  }
+
+  return (
+    <div style={{ marginTop: 28 }}>
+      <div className="section-head">
+        <h2 style={{ fontSize: 'clamp(1.5rem,3vw,2.1rem)' }}>What it really costs to own</h2>
+        <p>Buy, drive, then sell. Depreciation, taxes and fees, interest and running costs, net of what you get back at sale. Edmunds' True Cost to Own has no free API (and its data is copyrighted), so this is our own estimate using the same cost categories.</p>
+      </div>
+
+      <div className="card" style={{ marginBottom: 20 }}>
+        <div className="fields">
+          <Chips label="Keep it for" value={own.holdYears} onChange={(v) => onOwn({ holdYears: v })} options={[3, 5, 7].map((y) => ({ value: y, label: `${y} years` }))} />
+          <Chips label="Used car resale is based on" value={own.resaleBasis} onChange={(v) => onOwn({ resaleBasis: v })} options={[{ value: 'paid', label: 'The price I pay' }, { value: 'estimate', label: 'Estimated market value' }]} />
+          <NumberField label="Miles per year" value={own.milesPerYear} onChange={(v) => onOwn({ milesPerYear: v ?? 12000 })} />
+          <NumberField label="Sale price haircut" suffix="%" value={own.haircutPct} onChange={(v) => onOwn({ haircutPct: Math.min(40, v ?? 0) })} hint="0% = private-sale value. Dealer trade-in offers usually come in lower; raise this to model that." />
+        </div>
+        <details className="adv" open={own.includeRunning}>
+          <summary>Running costs (fuel, insurance, maintenance and repairs)</summary>
+          <div className="fields">
+            <div className="field full"><label><input type="checkbox" checked={own.includeRunning} onChange={(e) => onOwn({ includeRunning: e.target.checked })} /> Include running costs in the comparison</label></div>
+            <NumberField label="Insurance per year" prefix="$" value={own.insuranceYear} onChange={(v) => onOwn({ insuranceYear: v ?? 0 })} hint="AAA 2025 average for full coverage: $1,694. Yours depends on the car and driver." />
+            <NumberField label="Fuel (cents per mile)" suffix="¢" value={own.fuelCentsPerMile} onChange={(v) => onOwn({ fuelCentsPerMile: v ?? 0 })} hint="AAA 2025 average: 13.0¢. Hybrids and EVs are usually lower." />
+            <NumberField label="Maintenance & repairs, new (¢/mile)" suffix="¢" value={own.maintNewCentsPerMile} onChange={(v) => onOwn({ maintNewCentsPerMile: v ?? 0 })} hint="AAA 2025 weighted average: 11.04¢ (includes tires)." />
+            <NumberField label="Maintenance & repairs, used (¢/mile)" suffix="¢" value={own.maintUsedCentsPerMile} onChange={(v) => onOwn({ maintUsedCentsPerMile: v ?? 0 })} hint="Older cars usually cost more to keep running, and may be out of warranty. Raise this to reflect that." />
+          </div>
+        </details>
+      </div>
+
+      {!ready && <p className="banner">Set a model year in the used-car estimator above to compare the cost of owning new vs. used.</p>}
+      {ready && uMid && uLo && uHi && (
+        <>
+          <div className="cmp">
+            <Breakdown title="Buy new" mid={nMid} lo={nLo.ownershipCost} hi={nHi.ownershipCost} years={own.holdYears} />
+            <Breakdown title={`Buy used ${year}`} mid={uMid} lo={uLo.ownershipCost} hi={uHi.ownershipCost} years={own.holdYears} />
+          </div>
+          {verdict}
+          <p className="hint" style={{ marginTop: 10 }}>
+            Estimates assume the same model, {mpy.toLocaleString()} miles a year, and depreciation from the average of iSeeCars and CarEdge ({pct(range.mid, 1)} over 5 years). Running-cost defaults are national averages (AAA, 2025): <a href="https://newsroom.aaa.com/2025/09/aaa-new-vehicle-costs-drop-to-11577/" target="_blank" rel="noreferrer noopener">source</a>. Cash back at sale can be negative if you owe more than the car is worth. Used resale is scaled from the price you pay (a specific listing is better evidence than an average-trim estimate); switch to market value above to compare.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

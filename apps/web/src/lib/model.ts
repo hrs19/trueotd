@@ -3,6 +3,23 @@ import { type CreditTier, stateByCode, tierById } from '@otd/data';
 
 export interface AddOnForm { id: string; label: string; amount: number; taxable: boolean }
 
+/** Settings for the multi-year cost-to-own comparison. Running-cost defaults are AAA's 2025 averages. */
+export interface Own {
+  holdYears: number;
+  milesPerYear: number;
+  /** Percent knocked off sale price (e.g. 10 for a dealer trade-in instead of a private sale). */
+  haircutPct: number;
+  /** Used-car resale basis: 'paid' scales the price you pay; 'estimate' uses the model's market-value estimate. */
+  resaleBasis: 'paid' | 'estimate';
+  includeRunning: boolean;
+  insuranceYear: number;
+  fuelCentsPerMile: number;
+  maintNewCentsPerMile: number;
+  maintUsedCentsPerMile: number;
+}
+
+export const DEFAULT_OWN: Own = { holdYears: 5, milesPerYear: 12000, haircutPct: 0, resaleBasis: 'paid', includeRunning: true, insuranceYear: 1694, fuelCentsPerMile: 13, maintNewCentsPerMile: 11.04, maintUsedCentsPerMile: 11.04 };
+
 export interface Form {
   zip: string;
   state: string;
@@ -25,8 +42,9 @@ export interface Form {
   tradeInRule: 'rule' | 'full' | 'none';
   rebateRule: 'rule' | 'reduces' | 'taxed';
   compare: boolean;
-  used: { price: number; apr: number | null; term: number; modelId: string; year: number | null; miles: number | null };
+  used: { price: number; apr: number | null; term: number; modelId: string; variantId: string | null; year: number | null; miles: number | null };
   quotedPayment: number | null;
+  own: Own;
 }
 
 export const DEFAULT_FORM: Form = {
@@ -49,8 +67,9 @@ export const DEFAULT_FORM: Form = {
   tradeInRule: 'rule',
   rebateRule: 'rule',
   compare: false,
-  used: { price: 26000, apr: null, term: 60, modelId: 'average', year: null, miles: null },
+  used: { price: 26000, apr: null, term: 60, modelId: 'average', variantId: null, year: null, miles: null },
   quotedPayment: null,
+  own: DEFAULT_OWN,
 };
 
 export const newApr = (f: Form) => (f.apr ?? tierById(f.tier).newApr * 100) / 100;
@@ -88,7 +107,7 @@ export function decodeForm(s: string): Form | null {
   try {
     const json = decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
     const parsed = JSON.parse(json) as Partial<Form>;
-    return { ...DEFAULT_FORM, ...parsed, used: { ...DEFAULT_FORM.used, ...parsed.used } };
+    return { ...DEFAULT_FORM, ...parsed, used: { ...DEFAULT_FORM.used, ...parsed.used }, own: { ...DEFAULT_OWN, ...parsed.own } };
   } catch {
     return null;
   }

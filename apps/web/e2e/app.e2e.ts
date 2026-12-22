@@ -39,9 +39,23 @@ test('core flow: price -> OTD -> APR decoder -> compare -> theme', async ({ page
   await page.getByLabel('Odometer (miles)').fill('30000');
   await expect(page.getByText('estimated fair value')).toBeVisible();
   await expect(page.getByText('Buy this used, keep 5 years')).toBeVisible();
-  await expect(page.getByText('iSeeCars 2026').first()).toBeVisible();
-  await page.getByRole('radio', { name: /Nissan Rogue/ }).click();
-  await expect(page.getByText('Segment estimate')).toBeVisible();
+  // Powertrain variants: Accord Hybrid should show a different (higher) depreciation than gas
+  await page.getByRole('radio', { name: /Honda Accord/ }).click();
+  const gasChip = await page.getByRole('radio', { name: /^Gas · Gas/ }).textContent();
+  await page.getByRole('radio', { name: /^Hybrid · Hybrid/ }).click();
+  const hybridChip = await page.getByRole('radio', { name: /^Hybrid · Hybrid/ }).textContent();
+  const num = (t: string | null) => Number(/(\d+)%/.exec(t ?? '')?.[1]);
+  expect(num(hybridChip)).toBeGreaterThan(num(gasChip));
+  await expect(page.getByText('iSeeCars 38.0%')).toBeVisible();
+  await expect(page.getByText('(one source only)')).toBeVisible(); // CarEdge has no Accord Hybrid page
+  await page.getByRole('radio', { name: /^Gas · Gas/ }).click();
+  await expect(page.getByText('CarEdge 36.0%')).toBeVisible();
+  await expect(page.getByText('(range 31.7%-36.0%)')).toBeVisible();
+
+  // Ownership cost: new vs used net of resale
+  await expect(page.getByText('What it really costs to own')).toBeVisible();
+  await expect(page.getByText('Cash back at sale').first()).toBeVisible();
+  await expect(page.getByText(/Over 5 years,/)).toBeVisible();
 
   // Theme + dark mode switch
   await page.getByRole('button', { name: 'Crisp' }).click();

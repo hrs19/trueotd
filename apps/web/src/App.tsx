@@ -6,6 +6,7 @@ import { AmortChart, Waterfall } from './components/Charts';
 import { AnimatedNumber } from './components/AnimatedNumber';
 import { Chips, NumberField, SelectField, TextField } from './components/Fields';
 import { Compare, Decoder, Receipt, TIER_OPTIONS } from './components/Panels';
+import { OwnershipCost } from './components/OwnershipCost';
 import { UsedValue } from './components/UsedValue';
 import { money0, pct } from './lib/format';
 import { DEFAULT_FORM, decodeForm, encodeForm, newApr, primaryScenario, usedApr, usedScenario, type Form } from './lib/model';
@@ -203,8 +204,11 @@ export default function App() {
               onUsed={(p) => setForm((f) => ({ ...f, used: { ...f.used, ...p } }))} />
           )}
           {form.compare && (
-            <UsedValue newPrice={form.price} asking={form.used.price} modelId={form.used.modelId} year={form.used.year} miles={form.used.miles}
+            <UsedValue newPrice={form.price} asking={form.used.price} modelId={form.used.modelId} variantId={form.used.variantId} year={form.used.year} miles={form.used.miles}
               onChange={(p) => setForm((f) => ({ ...f, used: { ...f.used, ...p } }))} />
+          )}
+          {form.compare && (
+            <OwnershipCost form={form} newScenario={primary} usedScenario={used} onOwn={(p) => setForm((f) => ({ ...f, own: { ...f.own, ...p } }))} />
           )}
         </Reveal>
 
