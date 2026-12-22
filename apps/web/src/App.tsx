@@ -47,8 +47,15 @@ function MiniBar({ otd, payment }: { otd: number; payment: number }) {
 }
 
 function Reveal({ children }: { children: ReactNode }) {
+  // Fade in on scroll, but never stay hidden: a fast fling or jump can skip the viewport trigger,
+  // so a timer reveals the section anyway.
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setShown(true), 2500);
+    return () => clearTimeout(t);
+  }, []);
   return (
-    <motion.section className="section" initial={{ opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-80px' }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}>
+    <motion.section className="section" initial={false} animate={shown ? { opacity: 1, y: 0 } : { opacity: 0, y: 28 }} onViewportEnter={() => setShown(true)} viewport={{ once: true, margin: '0px 0px -60px 0px' }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}>
       {children}
     </motion.section>
   );

@@ -3,6 +3,14 @@ import { expect, test } from '@playwright/test';
 const SHOTS = process.env.SHOT_DIR;
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
+test('sections reveal even if the scroll trigger never fires', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForTimeout(4000);
+  const opacities = await page.locator('section.section').evaluateAll((els) => els.map((e) => Number(getComputedStyle(e).opacity)));
+  expect(opacities.length).toBeGreaterThan(3);
+  expect(opacities.every((o) => o === 1)).toBe(true);
+});
+
 test('mobile: no horizontal overflow, everything reachable', async ({ page }) => {
   await page.goto('/');
   const ys = await page.getByRole('radio', { name: /^\d+ mo$/ }).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
@@ -33,6 +41,9 @@ test('mobile: no horizontal overflow, everything reachable', async ({ page }) =>
     await page.screenshot({ path: `${SHOTS}/mv-bar.png` });
   }
   if (SHOTS) {
+    await page.locator('.stack').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${SHOTS}/mv-stack.png` });
     await page.locator('.gauge').scrollIntoViewIfNeeded();
     await page.evaluate(() => scrollBy(0, -250));
     await page.waitForTimeout(800);

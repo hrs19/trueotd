@@ -120,7 +120,7 @@ details.adv .fields { margin-top: 14px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* ---------- vehicle stack ---------- */
-.stack { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; margin: 16px 0 8px; max-height: 330px; overflow: auto; padding: 4px; }
+.stack { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; margin: 16px 0 8px; padding: 4px; }
 .vcard { text-align: left; display: grid; gap: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; cursor: pointer; transition: transform .25s, border-color .2s, box-shadow .25s; }
 .vcard:hover { transform: translateY(-2px); border-color: var(--accent); }
 .vcard[aria-checked='true'] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--surface); }
@@ -152,7 +152,8 @@ details.adv .fields { margin-top: 14px; }
   .brand { font-size: 1.1rem; }
   .addon { grid-template-columns: 1fr 96px auto auto; }
   .stat b { font-size: 1.2rem; }
-  .stack { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 300px; }
+  .stack { grid-template-columns: none; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: 158px; overflow-x: auto; scroll-snap-type: x proximity; margin-inline: -4px; padding-bottom: 10px; }
+  .stack .vcard { scroll-snap-align: start; }
   .readout { gap: 14px 20px; }
   .verdict { max-width: none; }
 }
