@@ -3,6 +3,7 @@ import { DATA_AS_OF, RATES_AS_OF, STATES, stateByCode, tierById, zipToState, typ
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AmortChart, Waterfall } from './components/Charts';
+import { AnimatedNumber } from './components/AnimatedNumber';
 import { Chips, NumberField, SelectField, TextField } from './components/Fields';
 import { Compare, Decoder, Receipt, TIER_OPTIONS } from './components/Panels';
 import { UsedValue } from './components/UsedValue';
@@ -20,6 +21,29 @@ const ADDON_PRESETS = [
 function initialForm(): Form {
   const h = location.hash.match(/s=([^&]+)/);
   return (h && decodeForm(h[1]!)) || DEFAULT_FORM;
+}
+
+/** Phone-only sticky summary so the answer stays visible while editing a long form. */
+function MiniBar({ otd, payment }: { otd: number; payment: number }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const el = document.getElementById('receipt');
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setShow(!e!.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const go = () => {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById('receipt')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  };
+  return (
+    <button type="button" className={`minibar${show ? ' on' : ''}`} onClick={go} aria-hidden={!show} tabIndex={show ? 0 : -1}>
+      <span><small>Out the door</small><b><AnimatedNumber value={otd} /></b></span>
+      <span><small>Per month</small><b><AnimatedNumber value={payment} /></b></span>
+      <span className="go">Details ↑</span>
+    </button>
+  );
 }
 
 function Reveal({ children }: { children: ReactNode }) {
@@ -133,7 +157,7 @@ export default function App() {
             </div>
           </div>
 
-          <aside className="sticky" aria-label="Results">
+          <aside className="sticky" id="receipt" aria-label="Results">
             <Receipt r={primary} apr={apr} term={form.term} rateLabel={`APR presets: ${RATES_AS_OF}. Estimates, not offers.`} />
           </aside>
         </div>
@@ -168,6 +192,8 @@ export default function App() {
               onChange={(p) => setForm((f) => ({ ...f, used: { ...f.used, ...p } }))} />
           )}
         </Reveal>
+
+        <MiniBar otd={primary.otd.otd} payment={primary.loan.payment} />
 
         <footer className="footer">
           <p>TrueOTD is an estimator, not financial, tax or legal advice. Tax and fee rules vary by city, county and vehicle; rates shown are approximations you can override.</p>

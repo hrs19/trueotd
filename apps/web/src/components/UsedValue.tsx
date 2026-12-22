@@ -3,6 +3,7 @@ import { AVERAGE_VEHICLE, DEP_STUDY_NOTE, SOURCE_LABEL, VEHICLES, modelById } fr
 import { motion } from 'motion/react';
 import { useMemo } from 'react';
 import { money0, pct } from '../lib/format';
+import { Measured } from '../lib/useWidth';
 import { AnimatedNumber } from './AnimatedNumber';
 import { NumberField, SelectField } from './Fields';
 
@@ -34,8 +35,13 @@ function VehicleStack({ modelId, onPick }: { modelId: string; onPick: (id: strin
   );
 }
 
-function DepChart({ newPrice, dep5, avgDep5, age, fair, asking, miles }: { newPrice: number; dep5: number; avgDep5: number; age: number; fair: number; asking: number; miles: number }) {
-  const W = 720, H = 280, padT = 16, padB = 32, padL = 0;
+type DepProps = { newPrice: number; dep5: number; avgDep5: number; age: number; fair: number; asking: number; miles: number };
+function DepChart(props: DepProps) {
+  return <Measured>{(w) => <DepInner {...props} W={w} />}</Measured>;
+}
+
+function DepInner({ newPrice, dep5, avgDep5, age, fair, asking, miles, W }: DepProps & { W: number }) {
+  const H = W < 560 ? 230 : 280, padT = 16, padB = 32, padL = 0;
   const input = { newPriceCents: newPrice, dep5 };
   const curve = valueCurve({ ...input, miles }, age);
   const avg = valueCurve({ newPriceCents: newPrice, dep5: avgDep5 }, age);
@@ -51,7 +57,7 @@ function DepChart({ newPrice, dep5, avgDep5, age, fair, asking, miles }: { newPr
       <line x1={ax} x2={ax} y1={padT} y2={H - padB} stroke="var(--fg)" strokeOpacity="0.25" strokeDasharray="3 4" />
       <circle cx={ax} cy={y(fair)} r="7" fill="var(--accent)" stroke="var(--bg)" strokeWidth="3" />
       <circle cx={ax} cy={y(asking)} r="6" fill="var(--fg)" stroke="var(--bg)" strokeWidth="3" />
-      {[0, 2, 4, 6, 8, 10].map((a) => <text key={a} x={x(a)} y={H - 10} textAnchor={a === 0 ? 'start' : a === 10 ? 'end' : 'middle'}>{a === 0 ? 'New' : `${a} yr`}</text>)}
+      {(W < 560 ? [0, 5, 10] : [0, 2, 4, 6, 8, 10]).map((a) => <text key={a} x={x(a)} y={H - 10} textAnchor={a === 0 ? 'start' : a === 10 ? 'end' : 'middle'}>{a === 0 ? 'New' : `${a} yr`}</text>)}
     </svg>
   );
 }

@@ -1,0 +1,49 @@
+import { expect, test } from '@playwright/test';
+
+const SHOTS = process.env.SHOT_DIR;
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+test('mobile: no horizontal overflow, everything reachable', async ({ page }) => {
+  await page.goto('/');
+  const ys = await page.getByRole('radio', { name: /^\d+ mo$/ }).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(ys).toHaveLength(5);
+  expect(new Set(ys).size).toBe(1);
+  for (const name of [/Fees, rebates/, /Add-ons/, /Tax rules/]) await page.getByText(name).first().click();
+  await page.getByRole('button', { name: /GAP/ }).click();
+  await page.getByLabel('Quoted monthly payment').fill('800');
+  await page.getByRole('button', { name: 'Compare with a used car' }).click();
+  await page.getByText('Estimate a fair used price').click();
+  await page.getByRole('radio', { name: /Toyota RAV4/ }).click();
+  await page.getByLabel('Model year').selectOption('2023');
+  for (let y = 0; y < 9000; y += 600) { await page.mouse.wheel(0, 600); await page.waitForTimeout(80); }
+  await page.waitForTimeout(900);
+
+  const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+  const offenders = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.stack')).slice(0, 8).map((e) => `${e.tagName}.${(e as HTMLElement).className?.toString().slice(0, 40)}`));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/mobile-full.png`, fullPage: true });
+  if (SHOTS) {
+    for (const [i, name] of ['Where the money goes', 'What financing really costs', 'Decode the dealer', 'Value over time'].entries()) {
+      await page.getByRole('heading', { name: new RegExp(name) }).first().scrollIntoViewIfNeeded();
+      await page.mouse.wheel(0, -20);
+      await page.waitForTimeout(1300);
+      await page.screenshot({ path: `${SHOTS}/mv-${i}.png` });
+    }
+    await page.evaluate(() => scrollTo(0, 700));
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: `${SHOTS}/mv-bar.png` });
+  }
+  if (SHOTS) {
+    await page.locator('.gauge').scrollIntoViewIfNeeded();
+    await page.evaluate(() => scrollBy(0, -250));
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${SHOTS}/mv-gauge.png` });
+    await page.evaluate(() => scrollTo(0, 380));
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${SHOTS}/mv-chips.png`, clip: { x: 0, y: 0, width: 390, height: 640 } });
+  }
+  await page.evaluate(() => scrollTo(0, 700));
+  await page.waitForTimeout(700);
+  await expect(page.locator('.minibar.on')).toBeVisible();
+  expect(offenders).toEqual([]);
+  expect(overflow.sw).toBeLessThanOrEqual(overflow.cw);
+});

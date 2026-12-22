@@ -129,3 +129,34 @@ details.adv .fields { margin-top: 14px; }
 .vbar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
 .vmeta { font-size: .74rem; color: var(--muted); }
 .big-sm { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: 2rem; line-height: 1.1; color: var(--interest); }
+
+/* ---------- mobile polish ---------- */
+.gauge .tick:nth-of-type(2) span { top: 46px; }
+.gauge { margin-bottom: 72px; }
+.minibar { display: none; }
+@media (max-width: 960px) {
+  .minibar { display: flex; align-items: center; justify-content: space-between; gap: 14px; position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 30; background: var(--fg); color: var(--bg); border: 0; border-radius: var(--radius-pill); padding: 10px 20px; cursor: pointer; box-shadow: var(--shadow); transform: translateY(140%); opacity: 0; transition: transform .45s cubic-bezier(.22, 1, .36, 1), opacity .3s; pointer-events: none; text-align: left; }
+  .minibar.on { transform: none; opacity: 1; pointer-events: auto; }
+  .minibar small { display: block; font-size: .68rem; opacity: .65; letter-spacing: .04em; text-transform: uppercase; }
+  .minibar b { font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .minibar .go { font-size: .8rem; opacity: .75; }
+  .footer { padding-bottom: 110px; }
+}
+@media (max-width: 560px) {
+  .wrap { padding: 0 16px; }
+  .hero { padding: 36px 0 24px; }
+  .card { padding: 18px; border-radius: 18px; }
+  .btn, .chip { min-height: 42px; }
+  .seg button { padding: 8px 12px; }
+  .topbar .wrap { height: 52px; }
+  .brand { font-size: 1.1rem; }
+  .addon { grid-template-columns: 1fr 96px auto auto; }
+  .stat b { font-size: 1.2rem; }
+  .stack { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 300px; }
+  .readout { gap: 14px 20px; }
+  .verdict { max-width: none; }
+}
+@media (max-width: 560px) {
+  .chips[aria-label='Loan term'] { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .chips[aria-label='Loan term'] .chip { padding: 0; text-align: center; font-size: .82rem; }
+}

@@ -2,6 +2,7 @@ import { type AmortRow, type OtdLine, type Cents } from '@otd/engine';
 import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { money0, money2 } from '../lib/format';
+import { Measured } from '../lib/useWidth';
 
 const SHORT: Record<OtdLine['key'], string> = {
   price: 'Price', discount: 'Discount', rebate: 'Rebate', tax: 'Sales tax', doc: 'Doc fee',
@@ -9,8 +10,13 @@ const SHORT: Record<OtdLine['key'], string> = {
 };
 
 /** Price -> OTD waterfall. Every bar is a real line item. */
-export function Waterfall({ lines, otd }: { lines: OtdLine[]; otd: Cents }) {
-  const W = 720, H = 300, top = 34, bottom = 44;
+type WfProps = { lines: OtdLine[]; otd: Cents };
+export function Waterfall(props: WfProps) {
+  return <Measured>{(w) => (w < 560 ? <WaterfallRows {...props} W={w} /> : <WaterfallCols {...props} W={w} />)}</Measured>;
+}
+
+function WaterfallCols({ lines, otd, W }: WfProps & { W: number }) {
+  const H = 300, top = 34, bottom = 44;
   const bars = useMemo(() => {
     let run = 0;
     const out = lines.map((l) => {
@@ -44,8 +50,12 @@ export function Waterfall({ lines, otd }: { lines: OtdLine[]; otd: Cents }) {
 }
 
 /** Each payment split into interest vs principal, with a scrubber. */
-export function AmortChart({ schedule }: { schedule: AmortRow[] }) {
-  const W = 720, H = 280, padT = 14, padB = 30;
+export function AmortChart(props: { schedule: AmortRow[] }) {
+  return <Measured>{(w) => <AmortInner {...props} W={w} />}</Measured>;
+}
+
+function AmortInner({ schedule, W }: { schedule: AmortRow[]; W: number }) {
+  const H = W < 560 ? 220 : 280, padT = 14, padB = 30;
   const [hover, setHover] = useState<number | null>(null);
   const n = schedule.length;
   const data = useMemo(() => {
@@ -89,5 +99,28 @@ export function AmortChart({ schedule }: { schedule: AmortRow[] }) {
         <span><span className="muted">Balance left</span><b>{money0(cur.balance)}</b></span>
       </div>
     </div>
+  );
+}
+
+/** Phone layout: one row per line item, bars on a shared scale. */
+function WaterfallRows({ lines, otd, W }: WfProps & { W: number }) {
+  const rows = [
+    ...lines.map((l) => ({ key: l.key as string, label: SHORT[l.key], cents: l.cents, kind: l.cents < 0 ? 'neg' : l.key === 'price' ? 'total' : 'pos' })),
+    { key: 'otd', label: 'OTD', cents: otd, kind: 'total' },
+  ];
+  const rowH = 38, labelW = 78, valueW = 74;
+  const barW = Math.max(60, W - labelW - valueW - 8);
+  const max = Math.max(...rows.map((r) => Math.abs(r.cents)), 1);
+  const color = (k: string) => (k === 'neg' ? 'var(--neg)' : k === 'pos' ? 'var(--pos)' : 'var(--total)');
+  return (
+    <svg className="chart" width={W} height={rows.length * rowH} viewBox={`0 0 ${W} ${rows.length * rowH}`} role="img" aria-label="Out-the-door price breakdown">
+      {rows.map((r, i) => (
+        <g key={r.key} transform={`translate(0 ${i * rowH})`}>
+          <text x="0" y={rowH / 2 + 4} style={{ fontSize: 13 }} className={r.key === 'otd' ? 'strong' : ''}>{r.label}</text>
+          <motion.rect x={labelW} y={9} height={20} rx={6} fill={color(r.kind)} initial={false} animate={{ width: Math.max(3, (Math.abs(r.cents) / max) * barW) }} transition={{ type: 'spring', stiffness: 160, damping: 22 }} />
+          <text x={W} y={rowH / 2 + 4} textAnchor="end" style={{ fontSize: 13 }} className={r.key === 'otd' ? 'strong' : ''}>{r.cents < 0 ? '−' : ''}{money0(Math.abs(r.cents))}</text>
+        </g>
+      ))}
+    </svg>
   );
 }
