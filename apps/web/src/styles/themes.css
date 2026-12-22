@@ -1,0 +1,96 @@
+/*
+ * THEME TOKENS. Everything visual flows from these variables, so a new look is one block.
+ * Select with <html data-theme="..." data-mode="light|dark">.
+ */
+
+/* ---------- Anthropic: warm paper, serif display, clay accent ---------- */
+:root[data-theme='anthropic'] {
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --font-body: ui-sans-serif, 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif;
+  --display-weight: 500;
+  --display-tracking: -0.02em;
+  --radius: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+  --shadow: 0 1px 2px rgb(20 20 19 / 0.04), 0 8px 30px rgb(20 20 19 / 0.06);
+}
+:root[data-theme='anthropic'][data-mode='light'] {
+  --bg: #f0eee6;
+  --surface: #faf9f5;
+  --surface-2: #e8e5da;
+  --fg: #141413;
+  --muted: #6b6a63;
+  --border: #dad7ca;
+  --accent: #c6613f;
+  --accent-fg: #ffffff;
+  --accent-soft: #f2dcd2;
+  --pos: #c6613f;
+  --neg: #5b8a72;
+  --total: #141413;
+  --principal: #5b8a72;
+  --interest: #c6613f;
+  --warn: #9a6a1c;
+}
+:root[data-theme='anthropic'][data-mode='dark'] {
+  --bg: #1f1e1b;
+  --surface: #2a2926;
+  --surface-2: #34332f;
+  --fg: #f4f1e8;
+  --muted: #a3a095;
+  --border: #3d3b36;
+  --accent: #e08a68;
+  --accent-fg: #1f1e1b;
+  --accent-soft: #4a3329;
+  --pos: #e08a68;
+  --neg: #86b79c;
+  --total: #f4f1e8;
+  --principal: #86b79c;
+  --interest: #e08a68;
+  --warn: #d9a64e;
+}
+
+/* ---------- Apple: crisp white / true black, system sans, blue accent ---------- */
+:root[data-theme='apple'] {
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --display-weight: 700;
+  --display-tracking: -0.035em;
+  --radius: 12px;
+  --radius-lg: 28px;
+  --radius-pill: 999px;
+  --shadow: 0 2px 4px rgb(0 0 0 / 0.04), 0 12px 40px rgb(0 0 0 / 0.08);
+}
+:root[data-theme='apple'][data-mode='light'] {
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --surface-2: #ececf0;
+  --fg: #1d1d1f;
+  --muted: #6e6e73;
+  --border: #d2d2d7;
+  --accent: #0071e3;
+  --accent-fg: #ffffff;
+  --accent-soft: #dcebfb;
+  --pos: #0071e3;
+  --neg: #1d9a53;
+  --total: #1d1d1f;
+  --principal: #0071e3;
+  --interest: #ff6a1a;
+  --warn: #b25e00;
+}
+:root[data-theme='apple'][data-mode='dark'] {
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --fg: #f5f5f7;
+  --muted: #98989d;
+  --border: #38383a;
+  --accent: #2997ff;
+  --accent-fg: #ffffff;
+  --accent-soft: #0b2a47;
+  --pos: #2997ff;
+  --neg: #30d158;
+  --total: #f5f5f7;
+  --principal: #2997ff;
+  --interest: #ff9f0a;
+  --warn: #ffb340;
+}
