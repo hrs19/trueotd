@@ -1,3 +1,5 @@
+import type { CurvePoints } from '@otd/engine';
+
 /**
  * Top-selling US models, their powertrain variants, and 5-year depreciation.
  *
@@ -93,3 +95,40 @@ export function depRange(model: VehicleModel, variantId?: string | null): DepRan
 }
 
 export const KIND_LABEL: Record<Kind, string> = { gas: 'Gas', hybrid: 'Hybrid', phev: 'Plug-in', ev: 'Electric' };
+
+/**
+ * iSeeCars per-model depreciation at 3, 5, 7 and 10 years (fraction of new price), read from each
+ * model/variant resale page on 2026-12-22. Keys are `modelId/variantId`. Models not listed (Ram 1500
+ * has no iSeeCars page; "average") fall back to the generic curve. The engine blends these with the
+ * generic curve (see MODEL_CURVE_WEIGHT) because single-model points can be noisy.
+ */
+const ISEECARS_CURVES: Record<string, [number, number, number, number]> = {
+  'f150/gas': [0.193, 0.379, 0.495, 0.627], 'f150/hybrid': [0.28, 0.436, 0.534, 0.655], 'f150/ev': [0.322, 0.523, 0.609, 0.68],
+  'silverado/gas': [0.314, 0.421, 0.482, 0.633], 'sierra/gas': [0.29, 0.393, 0.483, 0.629],
+  'tacoma/gas': [0.036, 0.184, 0.29, 0.399], 'tacoma/hybrid': [0.123, 0.241, 0.328, 0.428],
+  'maverick/gas': [0.045, 0.309, 0.428, 0.559], 'maverick/hybrid': [0.042, 0.366, 0.466, 0.587],
+  'explorer/gas': [0.271, 0.483, 0.617, 0.74], 'explorer/hybrid': [0.361, 0.541, 0.671, 0.768],
+  'grandcherokee/gas': [0.384, 0.515, 0.61, 0.722], 'grandcherokee/phev': [0.47, 0.572, 0.648, 0.751],
+  'wrangler/gas': [0.315, 0.345, 0.45, 0.531], 'wrangler/phev': [0.401, 0.402, 0.488, 0.559],
+  'crosstrek/gas': [0.119, 0.281, 0.408, 0.576], 'crosstrek/phev': [0.206, 0.338, 0.447, 0.604],
+  'forester/gas': [0.133, 0.327, 0.44, 0.618], 'forester/hybrid': [0.22, 0.384, 0.479, 0.647],
+  'outback/gas': [0.228, 0.395, 0.509, 0.646],
+  'camry/hybrid': [0.218, 0.363, 0.448, 0.581],
+  'corolla/gas': [0.093, 0.275, 0.357, 0.471], 'corolla/hybrid': [0.11, 0.296, 0.411, 0.541],
+  'civic/gas': [0.071, 0.245, 0.329, 0.482], 'civic/hybrid': [0.178, 0.327, 0.415, 0.551],
+  'accord/gas': [0.156, 0.317, 0.406, 0.565], 'accord/hybrid': [0.223, 0.38, 0.468, 0.607],
+  'highlander/gas': [0.169, 0.36, 0.485, 0.614], 'highlander/hybrid': [0.158, 0.338, 0.471, 0.623],
+  'modely/ev': [0.38, 0.538, 0.698, 0.781], 'model3/ev': [0.38, 0.519, 0.639, 0.738],
+  'rav4/gas': [0.0513, 0.241, 0.3562, 0.5347], 'rav4/hybrid': [0.0393, 0.2273, 0.3634, 0.5479], 'rav4/phev': [0.1481, 0.3041, 0.4176, 0.5737],
+  'crv/gas': [0.1385, 0.2889, 0.4052, 0.5543], 'crv/hybrid': [0.1535, 0.3435, 0.4947, 0.6184],
+  'equinox/gas': [0.2548, 0.4662, 0.5639, 0.7182], 'equinox/ev': [0.4329, 0.5918, 0.6942, 0.7757],
+  'tucson/gas': [0.2499, 0.4276, 0.5231, 0.6435], 'tucson/hybrid': [0.2935, 0.4816, 0.564, 0.6991],
+  'rogue/gas': [0.2956, 0.4322, 0.556, 0.6705],
+  'sportage/gas': [0.2099, 0.4409, 0.5524, 0.6621], 'sportage/hybrid': [0.2076, 0.4817, 0.5936, 0.7009],
+  'trax/gas': [0.2113, 0.4466, 0.5581, 0.6819],
+};
+
+export function curveOf(model: VehicleModel, variantId?: string | null): CurvePoints | undefined {
+  const c = ISEECARS_CURVES[`${model.id}/${variantOf(model, variantId).id}`];
+  return c ? { y3: c[0], y5: c[1], y7: c[2], y10: c[3] } : undefined;
+}

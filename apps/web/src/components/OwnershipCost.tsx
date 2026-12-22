@@ -1,5 +1,5 @@
 import { estimateValue, holdAnalysis, toCents, type HoldResult, type ScenarioResult } from '@otd/engine';
-import { depRange, modelById, variantOf } from '@otd/data';
+import { curveOf, depRange, modelById, variantOf } from '@otd/data';
 import { motion } from 'motion/react';
 import { money0, pct } from '../lib/format';
 import type { Form, Own } from '../lib/model';
@@ -62,6 +62,7 @@ export function OwnershipCost({ form, newScenario, usedScenario, onOwn }: Props)
       startAgeYears: isUsed ? age ?? 0 : 0,
       startMiles: isUsed ? usedStartMiles : 0,
       dep5,
+      curvePoints: curveOf(model, variant.id),
       holdYears: own.holdYears,
       milesPerYear: mpy,
       resaleHaircut: own.haircutPct / 100,

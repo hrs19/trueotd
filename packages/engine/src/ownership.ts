@@ -1,4 +1,4 @@
-import { estimateValue } from './depreciation';
+import { estimateValue, type CurvePoints } from './depreciation';
 import type { Cents } from './finance';
 import type { ScenarioResult } from './scenario';
 
@@ -11,6 +11,7 @@ export interface HoldInput {
   /** Odometer when bought. */
   startMiles: number;
   dep5: number;
+  curvePoints?: CurvePoints;
   holdYears: number;
   milesPerYear?: number;
   /** Fraction knocked off the sale price (e.g. 0.1 for a dealer trade-in vs private sale). */
@@ -64,12 +65,13 @@ export function holdAnalysis(i: HoldInput): HoldResult {
     ageYears: i.startAgeYears + i.holdYears,
     miles: i.startMiles + mpy * i.holdYears,
     dep5: i.dep5,
+    curvePoints: i.curvePoints,
     expectedMilesPerYear: mpy,
   });
   const vehicleNet = otd.lines.filter((l) => l.key === 'price' || l.key === 'discount' || l.key === 'rebate').reduce((s, l) => s + l.cents, 0);
   let baseResale = sale.value;
   if (i.anchorToPaid) {
-    const now = estimateValue({ newPriceCents: i.newBaseCents, ageYears: i.startAgeYears, miles: i.startMiles, dep5: i.dep5, expectedMilesPerYear: mpy });
+    const now = estimateValue({ newPriceCents: i.newBaseCents, ageYears: i.startAgeYears, miles: i.startMiles, dep5: i.dep5, curvePoints: i.curvePoints, expectedMilesPerYear: mpy });
     if (now.value > 0) baseResale = (vehicleNet * sale.value) / now.value;
   }
   const resale = Math.round(baseResale * (1 - (i.resaleHaircut ?? 0)));

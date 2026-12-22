@@ -18,6 +18,37 @@ export function depreciationShape(ageYears: number): number {
   return (1 - resid) / BASELINE_5YR_LOSS;
 }
 
+/** A model's own depreciation at 3, 5, 7 and 10 years (decimals), e.g. from iSeeCars' per-model pages. */
+export interface CurvePoints { y3: number; y5: number; y7: number; y10: number }
+
+/**
+ * How much weight a model's own curve gets versus the generic curve. Per-model points are noisy
+ * (small samples, redesign years, price changes), so they are damped toward the generic shape.
+ * This is a judgement call, not a fitted value.
+ */
+export const MODEL_CURVE_WEIGHT = 0.5;
+
+/** Model-specific shape: fraction of the 5-year loss reached at `age`, from the model's own points. */
+export function modelShape(p: CurvePoints, ageYears: number): number {
+  const raw = [[0, 0], [3, p.y3], [5, p.y5], [7, p.y7], [10, p.y10]] as const;
+  let hi = 0;
+  const knots = raw.map(([a, d]) => [a, (hi = Math.max(hi, d))] as const); // losses never shrink
+  const a = Math.min(10, Math.max(0, ageYears));
+  for (let k = 1; k < knots.length; k++) {
+    const [a0, d0] = knots[k - 1]!;
+    const [a1, d1] = knots[k]!;
+    if (a <= a1) return (d0 + ((d1 - d0) * (a - a0)) / (a1 - a0)) / p.y5;
+  }
+  return p.y10 / p.y5;
+}
+
+/** Generic curve blended with the model's own curve when available. Equals 1 at age 5 either way. */
+export function blendedShape(ageYears: number, p?: CurvePoints): number {
+  const generic = depreciationShape(ageYears);
+  if (!p || !(p.y5 > 0)) return generic;
+  return MODEL_CURVE_WEIGHT * modelShape(p, ageYears) + (1 - MODEL_CURVE_WEIGHT) * generic;
+}
+
 export interface ValueInput {
   newPriceCents: Cents;
   ageYears: number;
@@ -26,6 +57,8 @@ export interface ValueInput {
   /** The model's 5-year depreciation as a decimal (0.30 = loses 30% in 5 years). */
   dep5: number;
   expectedMilesPerYear?: number;
+  /** The model's own 3/5/7/10-year depreciation, if known. */
+  curvePoints?: CurvePoints;
   /**
    * Value change per 1,000 miles vs expected, as a share of new price. Default 0.2%,
    * roughly $0.08/mile on a ~$40k vehicle (derived from AAA's per-mile ownership figures).
@@ -49,7 +82,7 @@ export function estimateValue(i: ValueInput): ValueEstimate {
   const rate = i.mileageRatePerK ?? 0.002;
   const expectedMiles = Math.round(mpy * i.ageYears);
   const miles = i.miles ?? expectedMiles;
-  const loss = Math.min(0.9, Math.max(0, i.dep5 * depreciationShape(i.ageYears)));
+  const loss = Math.min(0.9, Math.max(0, i.dep5 * blendedShape(i.ageYears, i.curvePoints)));
   const ageValue = Math.round(i.newPriceCents * (1 - loss));
   const cap = 0.15 * i.newPriceCents;
   const adj = Math.round(Math.max(-cap, Math.min(cap, i.newPriceCents * rate * ((expectedMiles - miles) / 1000))));

@@ -33,7 +33,7 @@ describe('credit tiers', () => {
   });
 });
 
-import { VEHICLES, modelById, depRange, variantOf, AVERAGE_VEHICLE } from './index';
+import { VEHICLES, modelById, depRange, variantOf, AVERAGE_VEHICLE, curveOf } from './index';
 describe('vehicles', () => {
   it('unique ids, at least one variant each, sane depreciation', () => {
     expect(new Set(VEHICLES.map((x) => x.id)).size).toBe(VEHICLES.length);
@@ -62,5 +62,25 @@ describe('vehicles', () => {
     expect(r.mid).toBeCloseTo((0.379 + 0.5) / 2, 6);
     expect(r.low).toBe(0.379); expect(r.high).toBe(0.5);
     expect(depRange(AVERAGE_VEHICLE).mid).toBeCloseTo(0.418, 6);
+  });
+});
+
+describe('per-model curves', () => {
+  it('each curve is consistent with its variant\'s iSeeCars 5-year figure and is increasing', () => {
+    let n = 0;
+    for (const m of VEHICLES) for (const va of m.variants) {
+      const c = curveOf(m, va.id);
+      if (!c) continue;
+      n++;
+      expect(Math.abs(c.y5 - (va.iseecars ?? 0))).toBeLessThan(0.004);
+      expect(c.y3).toBeLessThan(c.y5 + 0.01);
+      expect(c.y7).toBeGreaterThan(c.y5);
+      expect(c.y10).toBeGreaterThan(c.y7);
+    }
+    expect(n).toBe(44); // every variant with an iSeeCars page; Ram 1500 and the average have none
+  });
+  it('models without a page (Ram 1500, average) have no curve', () => {
+    expect(curveOf(modelById('ram1500'))).toBeUndefined();
+    expect(curveOf(AVERAGE_VEHICLE)).toBeUndefined();
   });
 });

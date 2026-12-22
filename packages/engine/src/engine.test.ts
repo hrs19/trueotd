@@ -213,3 +213,35 @@ describe('holdAnalysis', () => {
     expect(Math.abs(a.resale - b.resale)).toBeLessThan(toCents(5));
   });
 });
+
+import { blendedShape, modelShape } from './index';
+
+describe('per-model curve', () => {
+  const accordHybrid = { y3: 0.223, y5: 0.38, y7: 0.468, y10: 0.607 };
+  const tacoma = { y3: 0.036, y5: 0.184, y7: 0.29, y10: 0.399 }; // noisy 3-year point
+  it('falls back to the generic curve without points', () => {
+    for (const a of [0, 1, 3, 5, 8, 10]) expect(blendedShape(a)).toBe(depreciationShape(a));
+  });
+  it('is 0 when new, exactly 1 at five years, and never decreasing (even with noisy points)', () => {
+    for (const p of [accordHybrid, tacoma, { y3: 0.4, y5: 0.402, y7: 0.488, y10: 0.559 }]) {
+      expect(blendedShape(0, p)).toBe(0);
+      expect(blendedShape(5, p)).toBeCloseTo(1, 10);
+      let prev = -1;
+      for (let a = 0; a <= 12; a += 0.25) { const s = blendedShape(a, p); expect(s).toBeGreaterThanOrEqual(prev - 1e-12); prev = s; }
+    }
+    expect(modelShape(accordHybrid, 7) * 0.38).toBeCloseTo(0.468, 6);
+  });
+  it('tracks the iSeeCars Accord Hybrid points more closely than the generic curve', () => {
+    const dep5 = 0.38;
+    const err = (age: number, real: number, p?: typeof accordHybrid) => Math.abs(dep5 * blendedShape(age, p) - real);
+    for (const [age, real] of [[3, 0.223], [7, 0.468], [10, 0.607]] as const) {
+      expect(err(age, real, accordHybrid)).toBeLessThan(err(age, real));
+      expect(err(age, real, accordHybrid)).toBeLessThan(0.05);
+    }
+  });
+  it('value estimates use the points: a 10-year-old Accord Hybrid is worth less than with the generic curve', () => {
+    const generic = estimateValue({ newPriceCents: toCents(36000), ageYears: 10, dep5: 0.38 });
+    const withPts = estimateValue({ newPriceCents: toCents(36000), ageYears: 10, dep5: 0.38, curvePoints: accordHybrid });
+    expect(withPts.value).toBeLessThan(generic.value);
+  });
+});

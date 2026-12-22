@@ -1,5 +1,5 @@
-import { estimateValue, ownershipLoss, priceVerdict, toCents, valueCurve } from '@otd/engine';
-import { AVERAGE_VEHICLE, DEP_STUDY_NOTE, KIND_LABEL, VEHICLES, depRange, modelById, variantOf } from '@otd/data';
+import { estimateValue, ownershipLoss, priceVerdict, toCents, valueCurve, type CurvePoints } from '@otd/engine';
+import { AVERAGE_VEHICLE, DEP_STUDY_NOTE, KIND_LABEL, VEHICLES, curveOf, depRange, modelById, variantOf } from '@otd/data';
 import { motion } from 'motion/react';
 import { useMemo } from 'react';
 import { money0, pct } from '../lib/format';
@@ -39,14 +39,14 @@ function VehicleStack({ modelId, onPick }: { modelId: string; onPick: (id: strin
   );
 }
 
-type DepProps = { newPrice: number; lo: number; mid: number; hi: number; avg: number; age: number; fair: number; asking: number; miles: number };
+type DepProps = { curve?: CurvePoints; newPrice: number; lo: number; mid: number; hi: number; avg: number; age: number; fair: number; asking: number; miles: number };
 function DepChart(props: DepProps) {
   return <Measured>{(w) => <DepInner {...props} W={w} />}</Measured>;
 }
 
-function DepInner({ newPrice, lo, mid, hi, avg, age, fair, asking, miles, W }: DepProps & { W: number }) {
+function DepInner({ curve: pts, newPrice, lo, mid, hi, avg, age, fair, asking, miles, W }: DepProps & { W: number }) {
   const H = W < 560 ? 230 : 280, padT = 16, padB = 32;
-  const curve = (dep5: number) => valueCurve({ newPriceCents: newPrice, dep5, miles }, age);
+  const curve = (dep5: number) => valueCurve({ newPriceCents: newPrice, dep5, miles, curvePoints: pts }, age);
   const cLo = curve(lo), cMid = curve(mid), cHi = curve(hi), cAvg = valueCurve({ newPriceCents: newPrice, dep5: avg }, age);
   const x = (a: number) => (a / 10) * W;
   const y = (val: number) => padT + (1 - val / newPrice) * (H - padT - padB);
@@ -71,14 +71,15 @@ export function UsedValue({ newPrice, asking, modelId, variantId, year, miles, o
   const model = modelById(modelId);
   const variant = variantOf(model, variantId);
   const range = depRange(model, variant.id);
+  const curve = useMemo(() => curveOf(model, variant.id), [model, variant.id]);
   const newC = toCents(newPrice);
   const age = year ? ageOf(year) : null;
-  const at = (dep5: number) => (age == null ? null : estimateValue({ newPriceCents: newC, ageYears: age, miles: miles ?? undefined, dep5 }));
-  const est = useMemo(() => at(range.mid), [age, newC, miles, range.mid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const at = (dep5: number) => (age == null ? null : estimateValue({ newPriceCents: newC, ageYears: age, miles: miles ?? undefined, dep5, curvePoints: curve }));
+  const est = useMemo(() => at(range.mid), [age, newC, miles, range.mid, curve]); // eslint-disable-line react-hooks/exhaustive-deps
   const estLo = at(range.high); // more depreciation = lower value
   const estHi = at(range.low);
-  const usedLoss = useMemo(() => (age == null || !est ? null : ownershipLoss({ newPriceCents: newC, ageYears: age, miles: est.miles, dep5: range.mid })), [age, newC, est, range.mid]);
-  const newLoss = useMemo(() => ownershipLoss({ newPriceCents: newC, ageYears: 0, miles: 0, dep5: range.mid }), [newC, range.mid]);
+  const usedLoss = useMemo(() => (age == null || !est ? null : ownershipLoss({ newPriceCents: newC, ageYears: age, miles: est.miles, dep5: range.mid, curvePoints: curve })), [age, newC, est, range.mid, curve]);
+  const newLoss = useMemo(() => ownershipLoss({ newPriceCents: newC, ageYears: 0, miles: 0, dep5: range.mid, curvePoints: curve }), [newC, range.mid, curve]);
   const v = est ? priceVerdict(toCents(asking), est.value) : null;
   const verdictText = v && (v.verdict === 'great' ? `${money0(-v.diff)} below` : v.verdict === 'high' ? `${money0(v.diff)} above` : 'close to');
   const title = `${model.name}${model.variants.length > 1 ? ` ${variant.label}` : ''}`;
@@ -130,7 +131,7 @@ export function UsedValue({ newPrice, asking, modelId, variantId, year, miles, o
               <span><i style={{ background: 'var(--muted)' }} />Average vehicle</span>
               <span><i style={{ background: 'var(--fg)' }} />Your asking price</span>
             </div>
-            <DepChart newPrice={newC} lo={range.low} mid={range.mid} hi={range.high} avg={AVERAGE_VEHICLE.variants[0]!.iseecars!} age={age} fair={est.value} asking={toCents(asking)} miles={est.miles} />
+            <DepChart curve={curve} newPrice={newC} lo={range.low} mid={range.mid} hi={range.high} avg={AVERAGE_VEHICLE.variants[0]!.iseecars!} age={age} fair={est.value} asking={toCents(asking)} miles={est.miles} />
           </div>
           <div className="cmp" style={{ marginTop: 20 }}>
             <div className="card" style={{ boxShadow: 'none' }}>
