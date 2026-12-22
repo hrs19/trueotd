@@ -1,0 +1,10 @@
+{
+  "name": "@otd/data",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": { "@otd/engine": "workspace:*" },
+  "scripts": { "test": "vitest run", "typecheck": "tsc -p ." }
+}
