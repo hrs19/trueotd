@@ -16,6 +16,8 @@ export interface StateRule {
   docFeeTaxable: boolean;
   /** Statutory doc fee cap, if any. */
   docFeeCapCents?: Cents;
+  /** Maximum total vehicle tax (e.g. SC infrastructure fee). */
+  taxCapCents?: Cents;
   /** Typical title + registration, used as a default (user can override). */
   titleRegCents: Cents;
   notes?: string;
@@ -46,6 +48,9 @@ export interface OtdInput {
   localRate?: number;
   /** Total state rate override (decimal). Defaults to rule.stateRate. */
   stateRate?: number;
+  /** Per-scenario overrides of state rule treatments. */
+  tradeInOverride?: TradeInTreatment;
+  rebateReducesTaxOverride?: boolean;
 }
 
 export interface OtdLine {
@@ -75,10 +80,10 @@ export interface OtdResult {
 
 const nz = (n: number | undefined): number => n ?? 0;
 
-export function tradeCredit(rule: StateRule, tradeInValue: Cents): Cents {
-  if (rule.tradeIn === 'full') return tradeInValue;
-  if (rule.tradeIn === 'none') return 0;
-  return Math.min(tradeInValue, rule.tradeIn.capCents);
+export function tradeCredit(treatment: TradeInTreatment, tradeInValue: Cents): Cents {
+  if (treatment === 'full') return tradeInValue;
+  if (treatment === 'none') return 0;
+  return Math.min(tradeInValue, treatment.capCents);
 }
 
 export function computeOtd(input: OtdInput): OtdResult {
@@ -102,13 +107,15 @@ export function computeOtd(input: OtdInput): OtdResult {
   const addOnTotal = addOns.reduce((s, a) => s + a.cents, 0);
   const taxableAddOns = addOns.reduce((s, a) => s + (a.taxable ? a.cents : 0), 0);
 
-  const credit = tradeCredit(rule, tradeValue);
+  const credit = tradeCredit(input.tradeInOverride ?? rule.tradeIn, tradeValue);
+  const rebateReduces = input.rebateReducesTaxOverride ?? rule.rebateReducesTax;
   const base = Math.max(
     0,
-    price - discount - (rule.rebateReducesTax ? rebate : 0) - credit + (rule.docFeeTaxable ? doc : 0) + taxableAddOns,
+    price - discount - (rebateReduces ? rebate : 0) - credit + (rule.docFeeTaxable ? doc : 0) + taxableAddOns,
   );
   const taxRate = (input.stateRate ?? rule.stateRate) + (input.localRate ?? rule.avgLocalRate);
-  const salesTax = Math.round(base * taxRate);
+  const rawTax = Math.round(base * taxRate);
+  const salesTax = rule.taxCapCents != null ? Math.min(rawTax, rule.taxCapCents) : rawTax;
 
   const lines: OtdLine[] = [
     { key: 'price', label: 'Vehicle price', cents: price },

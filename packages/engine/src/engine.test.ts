@@ -108,3 +108,11 @@ describe('compareScenarios', () => {
     expect(c.b.financingCost / c.b.otd.financed).toBeGreaterThan(c.a.financingCost / c.a.otd.financed);
   });
 });
+
+describe('overrides and caps', () => {
+  it('applies tax cap and overrides', () => {
+    expect(computeOtd({ rule: { ...rule, taxCapCents: 50000 }, priceCents: toCents(60000) }).salesTax).toBe(50000);
+    const o = computeOtd({ rule, priceCents: toCents(30000), tradeInValueCents: toCents(10000), tradeInOverride: 'none', rebateCents: toCents(1000), rebateReducesTaxOverride: true });
+    expect(o.taxableBase).toBe(toCents(29000));
+  });
+});
