@@ -1,8 +1,8 @@
-import { estimateValue, holdAnalysis, toCents, type HoldResult, type ScenarioResult } from '@otd/engine';
+import { computeScenario, estimateValue, holdAnalysis, toCents, type HoldResult, type ScenarioResult } from '@otd/engine';
 import { curveOf, depRange, modelById, variantOf } from '@otd/data';
 import { motion } from 'motion/react';
 import { money0, pct } from '../lib/format';
-import type { Form, Own } from '../lib/model';
+import { usedScenario as usedScenarioInput, usedApr, type Form, type Own } from '../lib/model';
 import { AnimatedNumber } from './AnimatedNumber';
 import { Chips, NumberField } from './Fields';
 import { ageOf } from './UsedValue';
@@ -71,8 +71,34 @@ export function OwnershipCost({ form, newScenario, usedScenario, onOwn }: Props)
     });
 
   const ready = age != null;
+  // Gap (new minus used ownership cost) with the used car's price, APR or upkeep changed. Positive = used is cheaper.
+  const gapWith = (o: { price?: number; apr?: number; extraCents?: number }) => {
+    const base = usedScenarioInput(form);
+    const sc = computeScenario({ ...base, otd: { ...base.otd, priceCents: toCents(o.price ?? form.used.price) }, apr: o.apr ?? base.apr });
+    const u = holdAnalysis({
+      scenario: sc, newBaseCents: newBase, startAgeYears: age ?? 0, startMiles: usedStartMiles, dep5: range.mid, curvePoints: curveOf(model, variant.id),
+      holdYears: own.holdYears, milesPerYear: mpy, resaleHaircut: own.haircutPct / 100, anchorToPaid: own.resaleBasis === 'paid',
+      runningPerYearCents: runningYear(own.maintUsedCentsPerMile) + Math.round((o.extraCents ?? 0) * mpy),
+    });
+    return nMid.ownershipCost - u.ownershipCost;
+  };
   const nMid = run(range.mid, false), nLo = run(range.low, false), nHi = run(range.high, false);
   const uMid = ready ? run(range.mid, true) : null, uLo = ready ? run(range.low, true) : null, uHi = ready ? run(range.high, true) : null;
+
+  const solve = (f: (x: number) => number, lo: number, hi: number) => {
+    // f decreases as x grows; returns x where f = 0, or null when the root is outside [lo, hi].
+    if (f(lo) < 0 || f(hi) > 0) return null;
+    for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  };
+  const singleSource = range.high - range.low < 0.005;
+  const breakEven = ready ? {
+    gap: gapWith({}),
+    price: solve((p) => gapWith({ price: p }), 1000, form.price * 1.5),
+    apr: solve((a) => gapWith({ apr: a }), 0, 0.4),
+    upkeep: solve((c) => gapWith({ extraCents: c }), 0, 60),
+  } : null;
+  const usedApr0 = usedApr(form);
 
   let verdict: React.ReactNode = null;
   if (uMid && uLo && uHi) {
@@ -82,7 +108,9 @@ export function OwnershipCost({ form, newScenario, usedScenario, onOwn }: Props)
     verdict = (
       <p className="verdict" aria-live="polite">
         Over {own.holdYears} years, <b>{cheaper}</b> costs about <b>{money0(Math.abs(diff))}</b> less ({money0(Math.abs(diff) / (own.holdYears * 12))}/mo).{' '}
-        {clear ? `That holds across the whole depreciation range from the data sources.` : `But that gap is inside the uncertainty of the depreciation data, so treat it as a close call.`}
+        {singleSource
+          ? `This model has only one depreciation source, so there is no range to test it against. See the break-even points below for how much room the answer has.`
+          : clear ? `That holds across the whole depreciation range from the data sources.` : `But that gap is inside the uncertainty of the depreciation data, so treat it as a close call.`}
       </p>
     );
   }
@@ -121,6 +149,24 @@ export function OwnershipCost({ form, newScenario, usedScenario, onOwn }: Props)
             <Breakdown title={`Buy used ${year}`} mid={uMid} lo={uLo.ownershipCost} hi={uHi.ownershipCost} years={own.holdYears} />
           </div>
           {verdict}
+          {breakEven && (
+            <div className="card" style={{ marginTop: 16 }}>
+              <p className="eyebrow muted">Is the used discount worth it?</p>
+              <p className="hint">How far each assumption can move before {breakEven.gap >= 0 ? 'new becomes the cheaper choice' : 'used becomes the cheaper choice'}, holding the others fixed ({own.holdYears}-year hold).</p>
+              <div className="lines num">
+                {breakEven.gap >= 0 ? (
+                  <>
+                    <div><span>Used price could rise to</span><span>{breakEven.price == null ? 'beyond the range tested' : `${money0(breakEven.price * 100)} (+${money0((breakEven.price - form.used.price) * 100)})`}</span></div>
+                    <div><span>Used APR could rise to</span><span>{breakEven.apr == null ? 'beyond 40%' : `${pct(breakEven.apr, 2)} (now ${pct(usedApr0, 2)})`}</span></div>
+                    <div><span>Extra upkeep on the used car</span><span>{breakEven.upkeep == null ? 'beyond 60¢/mile' : `${breakEven.upkeep.toFixed(1)}¢/mile (about ${money0(breakEven.upkeep * mpy)}/yr)`}</span></div>
+                  </>
+                ) : (
+                  <div><span>Used would need to cost less than</span><span>{breakEven.price == null ? 'a price below $1,000' : money0(breakEven.price * 100)}</span></div>
+                )}
+              </div>
+              <p className="hint">{singleSource ? 'Depreciation has one source for this model, so it is the least certain input here.' : 'Depreciation uncertainty is shown in the range above.'}</p>
+            </div>
+          )}
           <p className="hint" style={{ marginTop: 10 }}>
             Estimates assume the same model, {mpy.toLocaleString()} miles a year, and depreciation from the average of iSeeCars and CarEdge ({pct(range.mid, 1)} over 5 years). Running-cost defaults are national averages (AAA, 2025): <a href="https://newsroom.aaa.com/2025/09/aaa-new-vehicle-costs-drop-to-11577/" target="_blank" rel="noreferrer noopener">source</a>. Cash back at sale can be negative if you owe more than the car is worth. Used resale is scaled from the price you pay (a specific listing is better evidence than an average-trim estimate); switch to market value above to compare.
           </p>
