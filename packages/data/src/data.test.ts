@@ -84,3 +84,34 @@ describe('per-model curves', () => {
     expect(curveOf(AVERAGE_VEHICLE)).toBeUndefined();
   });
 });
+
+import { TRIMS, matchVehicle, powertrainKind } from './index';
+describe('trims and VIN matching', () => {
+  it('every trim list belongs to a real model and has no duplicates', () => {
+    for (const [id, list] of Object.entries(TRIMS)) {
+      expect(VEHICLES.some((x) => x.id === id)).toBe(true);
+      expect(new Set(list).size).toBe(list.length);
+    }
+    expect(TRIMS.accord).toContain('Sport-L');
+    expect(TRIMS.crv).toContain('EX-L');
+  });
+  it('detects powertrain from vPIC fields', () => {
+    expect(powertrainKind({ fuelPrimary: 'Gasoline' })).toBe('gas');
+    expect(powertrainKind({ electrification: 'BEV (Battery Electric Vehicle)', fuelPrimary: 'Electric' })).toBe('ev');
+    expect(powertrainKind({ electrification: 'Strong HEV (Hybrid Electric Vehicle)', fuelPrimary: 'Gasoline', fuelSecondary: 'Electric' })).toBe('hybrid');
+    expect(powertrainKind({ electrification: 'PHEV (Plug-in Hybrid Electric Vehicle)' })).toBe('phev');
+  });
+  it('maps vPIC makes and models onto our stack', () => {
+    expect(matchVehicle({ make: 'HONDA', model: 'Accord' })).toMatchObject({ variantId: 'gas', model: { id: 'accord' } });
+    expect(matchVehicle({ make: 'HONDA', model: 'Accord', electrification: 'Strong HEV (Hybrid Electric Vehicle)', fuelSecondary: 'Electric' })).toMatchObject({ variantId: 'hybrid' });
+    expect(matchVehicle({ make: 'TESLA', model: 'Model Y', electrification: 'BEV (Battery Electric Vehicle)', fuelPrimary: 'Electric' })).toMatchObject({ model: { id: 'modely' }, variantId: 'ev' });
+    expect(matchVehicle({ make: 'RAM', model: '1500' }).model?.id).toBe('ram1500');
+    expect(matchVehicle({ make: 'FORD', model: 'F-150 Lightning', fuelPrimary: 'Electric' })).toMatchObject({ model: { id: 'f150' }, variantId: 'ev' });
+    expect(matchVehicle({ make: 'CHEVROLET', model: 'Silverado 1500' }).model?.id).toBe('silverado');
+  });
+  it('does not confuse similar names, and returns null for unknown vehicles', () => {
+    expect(matchVehicle({ make: 'TOYOTA', model: 'Corolla Cross' }).model).toBeNull();
+    expect(matchVehicle({ make: 'TOYOTA', model: 'Corolla' }).model?.id).toBe('corolla');
+    expect(matchVehicle({ make: 'BMW', model: '330i' }).model).toBeNull();
+  });
+});

@@ -8,7 +8,7 @@ const csp = (): Plugin => ({
   transformIndexHtml: (html) =>
     html.replace(
       '<!--csp-->',
-      `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'none'" />`,
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://vpic.nhtsa.dot.gov; base-uri 'self'; form-action 'none'" />`,
     ),
 });
 

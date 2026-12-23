@@ -10,7 +10,6 @@ import { OwnershipCost } from './components/OwnershipCost';
 import { UsedValue } from './components/UsedValue';
 import { money0, pct } from './lib/format';
 import { DEFAULT_FORM, decodeForm, encodeForm, newApr, primaryScenario, usedApr, usedScenario, type Form } from './lib/model';
-import { THEMES, useTheme } from './lib/theme';
 
 const ADDON_PRESETS = [
   { label: 'GAP', amount: 800 },
@@ -62,16 +61,16 @@ function Reveal({ children }: { children: ReactNode }) {
   );
 }
 
-export default function App() {
-  const { theme, setTheme, mode, toggleMode } = useTheme();
+export default function App({ active }: { active: boolean }) {
   const [form, setForm] = useState<Form>(initialForm);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   // Persist scenario to the URL hash (debounced) so every state is shareable.
   useEffect(() => {
+    if (!active) return; // the Value check page owns the hash while it is showing
     const t = setTimeout(() => history.replaceState(null, '', `#s=${encodeForm(form)}`), 300);
     return () => clearTimeout(t);
-  }, [form]);
+  }, [form, active]);
 
   const rule = stateByCode(form.state) ?? STATES[0]!;
   const primary = useMemo(() => computeScenario(primaryScenario(form)), [form]);
@@ -88,18 +87,6 @@ export default function App() {
 
   return (
     <>
-      <header className="topbar">
-        <div className="wrap">
-          <div className="brand"><span className="brand-mark" />TrueOTD</div>
-          <div className="tools">
-            <div className="seg" role="group" aria-label="Visual style">
-              {THEMES.map((t) => <button key={t.id} type="button" aria-pressed={theme === t.id} onClick={() => setTheme(t.id)}>{t.label}</button>)}
-            </div>
-            <button type="button" className="btn" onClick={toggleMode} aria-label="Toggle dark mode">{mode === 'light' ? '☾' : '☀'}</button>
-          </div>
-        </div>
-      </header>
-
       <main className="wrap">
         <motion.div className="hero" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}>
           <h1>The <em>true</em> cost of the car, before you sign.</h1>
@@ -216,7 +203,7 @@ export default function App() {
 
         <footer className="footer">
           <p>TrueOTD is an estimator, not financial, tax or legal advice. Tax and fee rules vary by city, county and vehicle; rates shown are approximations you can override.</p>
-          <p>Everything runs in your browser. Your ZIP, prices and numbers are never sent anywhere. Down payment {money0(toCents(form.down))} and all inputs live only in this page's link.</p>
+          <p>Everything runs in your browser. Your ZIP, prices and numbers are never sent anywhere, and all inputs live only in this page's link. (The one exception is the optional VIN lookup on the Value check page, which sends the VIN to NHTSA's public API.)</p>
         </footer>
       </main>
     </>

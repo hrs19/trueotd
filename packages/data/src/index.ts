@@ -5,3 +5,4 @@ export * from './rates';
 
 export const stateByCode = (code: string) => STATES.find((s) => s.code === code);
 export * from './vehicles';
+export * from './trims';

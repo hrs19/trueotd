@@ -245,3 +245,20 @@ describe('per-model curve', () => {
     expect(withPts.value).toBeLessThan(generic.value);
   });
 });
+
+import { depreciationProvider, valueVsMiles } from './index';
+
+describe('valuation provider', () => {
+  const req = { newPriceCents: toCents(36690), ageYears: 2.5, miles: 32105, dep: { low: 0.34, mid: 0.38, high: 0.42 }, curvePoints: { y3: 0.223, y5: 0.38, y7: 0.468, y10: 0.607 } };
+  it('returns an ordered low/mid/high band that matches estimateValue', async () => {
+    const [s] = await depreciationProvider(req);
+    expect(s!.low).toBeLessThan(s!.mid);
+    expect(s!.mid).toBeLessThan(s!.high);
+    expect(s!.mid).toBe(estimateValue({ newPriceCents: req.newPriceCents, ageYears: 2.5, miles: 32105, dep5: 0.38, curvePoints: req.curvePoints }).value);
+  });
+  it('more miles never raises the value', () => {
+    const pts = valueVsMiles(req, 120000);
+    for (let i = 1; i < pts.length; i++) expect(pts[i]!.mid).toBeLessThanOrEqual(pts[i - 1]!.mid);
+    expect(pts[0]!.mid).toBeGreaterThan(pts.at(-1)!.mid);
+  });
+});

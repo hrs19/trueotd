@@ -58,3 +58,28 @@ test('mobile: no horizontal overflow, everything reachable', async ({ page }) =>
   expect(offenders).toEqual([]);
   expect(overflow.sw).toBeLessThanOrEqual(overflow.cw);
 });
+
+test('mobile: Value check page has no horizontal overflow and the header fits', async ({ page }) => {
+  await page.route('https://vpic.nhtsa.dot.gov/**', (r) => r.fulfill({ json: { Results: [{ Make: 'HONDA', Model: 'Accord', ModelYear: '2024', Trim: 'Sport-L', ElectrificationLevel: 'Strong HEV (Hybrid Electric Vehicle)', FuelTypePrimary: 'Gasoline', FuelTypeSecondary: 'Electric', BodyClass: 'Sedan/Saloon', ErrorText: '0' }] }, headers: { 'access-control-allow-origin': '*' } }));
+  await page.goto('/#/value');
+  const val = page.locator('#page-value');
+  await val.getByLabel('VIN (optional)').fill('1HGCY2F5XRA000000');
+  await val.getByRole('button', { name: 'Look up' }).click();
+  await expect(val.getByText(/Found: 2024/)).toBeVisible();
+  await val.getByLabel('New price of this trim').fill('36690');
+  await val.getByLabel('Odometer (miles)').fill('32105');
+  await val.getByLabel("Seller's asking price").fill('30194');
+  await expect(val.getByRole('heading', { name: /How mileage changes it/ })).toBeVisible();
+  for (let y = 0; y < 3000; y += 500) { await page.mouse.wheel(0, 500); await page.waitForTimeout(80); }
+  if (SHOTS) {
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.screenshot({ path: `${SHOTS}/mv-value-top.png` });
+    await val.getByRole('heading', { name: /How mileage changes it/ }).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${SHOTS}/mv-value-chart.png` });
+  }
+  const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+  const offenders = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => !e.closest('[hidden]') && e.getBoundingClientRect().right > innerWidth + 1).slice(0, 8).map((e) => `${e.tagName}.${(e as HTMLElement).className?.toString().slice(0, 40)}`));
+  expect(offenders).toEqual([]);
+  expect(m.sw).toBeLessThanOrEqual(m.cw);
+});
