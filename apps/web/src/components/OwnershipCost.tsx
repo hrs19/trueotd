@@ -54,7 +54,7 @@ export function OwnershipCost({ form, newScenario, usedScenario, onOwn }: Props)
   const age = year ? ageOf(year) : null;
   const usedStartMiles = age == null ? 0 : estimateValue({ newPriceCents: newBase, ageYears: age, miles: form.used.miles ?? undefined, dep5: range.mid }).miles;
 
-  const runningYear = (maintC: number) => (own.includeRunning ? Math.round(own.insuranceYear * 100 + (own.fuelCentsPerMile + maintC) * mpy) : 0);
+  const runningYear = (maintC: number, ins: number) => (own.includeRunning ? Math.round(ins * 100 + (own.fuelCentsPerMile + maintC) * mpy) : 0);
   const run = (dep5: number, isUsed: boolean): HoldResult =>
     holdAnalysis({
       scenario: isUsed ? usedScenario : newScenario,
@@ -67,7 +67,7 @@ export function OwnershipCost({ form, newScenario, usedScenario, onOwn }: Props)
       milesPerYear: mpy,
       resaleHaircut: own.haircutPct / 100,
       anchorToPaid: isUsed && own.resaleBasis === 'paid',
-      runningPerYearCents: runningYear(isUsed ? own.maintUsedCentsPerMile : own.maintNewCentsPerMile),
+      runningPerYearCents: runningYear(isUsed ? own.maintUsedCentsPerMile : own.maintNewCentsPerMile, isUsed ? own.insuranceUsedYear : own.insuranceYear),
     });
 
   const ready = age != null;
@@ -78,7 +78,7 @@ export function OwnershipCost({ form, newScenario, usedScenario, onOwn }: Props)
     const u = holdAnalysis({
       scenario: sc, newBaseCents: newBase, startAgeYears: age ?? 0, startMiles: usedStartMiles, dep5: range.mid, curvePoints: curveOf(model, variant.id),
       holdYears: own.holdYears, milesPerYear: mpy, resaleHaircut: own.haircutPct / 100, anchorToPaid: own.resaleBasis === 'paid',
-      runningPerYearCents: runningYear(own.maintUsedCentsPerMile) + Math.round((o.extraCents ?? 0) * mpy),
+      runningPerYearCents: runningYear(own.maintUsedCentsPerMile, own.insuranceUsedYear) + Math.round((o.extraCents ?? 0) * mpy),
     });
     return nMid.ownershipCost - u.ownershipCost;
   };
@@ -133,10 +133,11 @@ export function OwnershipCost({ form, newScenario, usedScenario, onOwn }: Props)
           <summary>Running costs (fuel, insurance, maintenance and repairs)</summary>
           <div className="fields">
             <div className="field full"><label><input type="checkbox" checked={own.includeRunning} onChange={(e) => onOwn({ includeRunning: e.target.checked })} /> Include running costs in the comparison</label></div>
-            <NumberField label="Insurance per year" prefix="$" value={own.insuranceYear} onChange={(v) => onOwn({ insuranceYear: v ?? 0 })} hint="AAA 2025 average for full coverage: $1,694. Yours depends on the car and driver." />
+            <NumberField label="Insurance per year, new" prefix="$" value={own.insuranceYear} onChange={(v) => onOwn({ insuranceYear: v ?? 0 })} hint="AAA 2025 average for full coverage: $1,694. Yours depends on the car and driver. Get a real quote for each car." />
+            <NumberField label="Insurance per year, used" prefix="$" value={own.insuranceUsedYear} onChange={(v) => onOwn({ insuranceUsedYear: v ?? 0 })} hint="Starts about 11% below new, because collision and comprehensive premiums follow the car's value. This is my assumption, not a published figure." />
             <NumberField label="Fuel (cents per mile)" suffix="¢" value={own.fuelCentsPerMile} onChange={(v) => onOwn({ fuelCentsPerMile: v ?? 0 })} hint="AAA 2025 average: 13.0¢. Hybrids and EVs are usually lower." />
             <NumberField label="Maintenance & repairs, new (¢/mile)" suffix="¢" value={own.maintNewCentsPerMile} onChange={(v) => onOwn({ maintNewCentsPerMile: v ?? 0 })} hint="AAA 2025 weighted average: 11.04¢ (includes tires)." />
-            <NumberField label="Maintenance & repairs, used (¢/mile)" suffix="¢" value={own.maintUsedCentsPerMile} onChange={(v) => onOwn({ maintUsedCentsPerMile: v ?? 0 })} hint="Older cars usually cost more to keep running, and may be out of warranty. Raise this to reflect that." />
+            <NumberField label="Maintenance & repairs, used (¢/mile)" suffix="¢" value={own.maintUsedCentsPerMile} onChange={(v) => onOwn({ maintUsedCentsPerMile: v ?? 0 })} hint="Starts at 13¢ vs. 11.04¢ for new: older cars need more repairs and are often out of warranty. This is my assumption; check the warranty left on the car you're considering." />
           </div>
         </details>
       </div>

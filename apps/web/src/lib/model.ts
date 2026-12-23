@@ -13,12 +13,13 @@ export interface Own {
   resaleBasis: 'paid' | 'estimate';
   includeRunning: boolean;
   insuranceYear: number;
+  insuranceUsedYear: number;
   fuelCentsPerMile: number;
   maintNewCentsPerMile: number;
   maintUsedCentsPerMile: number;
 }
 
-export const DEFAULT_OWN: Own = { holdYears: 5, milesPerYear: 12000, haircutPct: 0, resaleBasis: 'paid', includeRunning: true, insuranceYear: 1694, fuelCentsPerMile: 13, maintNewCentsPerMile: 11.04, maintUsedCentsPerMile: 11.04 };
+export const DEFAULT_OWN: Own = { holdYears: 5, milesPerYear: 12000, haircutPct: 0, resaleBasis: 'paid', includeRunning: true, insuranceYear: 1694, insuranceUsedYear: 1500, fuelCentsPerMile: 13, maintNewCentsPerMile: 11.04, maintUsedCentsPerMile: 13 };
 
 export interface Form {
   zip: string;
